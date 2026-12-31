@@ -1,0 +1,3429 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="MOGU">
+    <title>MOGU — 足跡與美食地圖</title>
+    <link id="dynamic-favicon" rel="icon" type="image/png" href="">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet.js CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts: Nunito + Noto Sans TC + Dela Gothic One -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Dela+Gothic+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --paper-bg: #FAF8F5;
+            --card-bg: #FFFFFF;
+            --ink: #4A443F;
+            --ink-muted: #8E847C;
+            --border-sketch: #C9BEB4;
+            --border-soft: #E5DDD5;
+            --pale-blue: #DDEBF5;
+            --pale-blue-deep: #96B9CE;
+            --pale-lavender: #E8E2F4;
+            --pale-lavender-deep: #B5A5D6;
+            --pale-pink: #F7E1E6;
+            --pale-pink-deep: #DCA6B4;
+            --pale-sage: #DCE8DF;
+            --pale-sage-deep: #8FB29A;
+            --pale-cream: #FDF3D8;
+            --pale-cream-deep: #DFC684;
+            --wish-bg: #D9F0EC;
+            --wish-border: #5E9E96;
+            --dusty-rose: #C8848E;
+            --gauge-grad: linear-gradient(to top, #DCA6B4, #E8C5CF, #FDE8B0);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Nunito', 'Noto Sans TC', sans-serif;
+            background: #ECE7DF;
+            color: var(--ink);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 暖米白點陣手帳紙底 */
+        .dot-paper {
+            background-color: var(--paper-bg);
+            background-image: radial-gradient(#DDD3C8 1.2px, transparent 1.2px);
+            background-size: 18px 18px;
+        }
+
+        /* 手機版 APP 外殼 */
+        .app-shell {
+            width: 100%;
+            max-width: 440px;
+            height: 100vh;
+            max-height: 920px;
+            background: var(--paper-bg);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 24px 54px -16px rgba(74, 68, 63, 0.24);
+        }
+
+        @media (min-width: 480px) {
+            .app-shell {
+                height: 94vh;
+                border-radius: 28px;
+                border: 6px solid #FFFFFF;
+            }
+        }
+
+        /* 方框手帳貼紙圖卡 */
+        .sketch-card {
+            background: var(--card-bg);
+            border: 1.7px solid var(--border-sketch);
+            border-radius: 14px;
+            box-shadow: 3px 3px 0 rgba(201, 190, 180, 0.42), 0 8px 18px rgba(74, 68, 63, 0.04);
+            position: relative;
+        }
+
+        .sketch-card-dashed {
+            background: var(--card-bg);
+            border: 1.6px dashed var(--border-sketch);
+            border-radius: 14px;
+            box-shadow: 2px 2px 0 rgba(201, 190, 180, 0.3);
+            position: relative;
+        }
+
+        /* 拍立得相紙卡片 */
+        .polaroid-card {
+            background: #FFFFFF;
+            border: 1.6px solid var(--border-sketch);
+            border-radius: 8px;
+            padding: 12px 12px 14px 12px;
+            box-shadow: 0 6px 14px rgba(74, 68, 63, 0.08), 3px 3px 0 rgba(201, 190, 180, 0.35);
+            position: relative;
+        }
+
+        /* 紙膠帶裝飾 */
+        .washi-tape {
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            transform: translateX(-50%) rotate(-1.8deg);
+            width: 64px;
+            height: 15px;
+            border-radius: 2px;
+            opacity: 0.92;
+            border-left: 2px dashed rgba(255, 255, 255, 0.88);
+            border-right: 2px dashed rgba(255, 255, 255, 0.88);
+            box-shadow: 0 1px 3px rgba(74, 68, 63, 0.1);
+            pointer-events: none;
+            z-index: 3;
+        }
+        .washi-tape.tilt-right { transform: translateX(-50%) rotate(2.1deg); }
+
+        /* 迷你圖章 */
+        .mini-personal-stamp {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+            transform: rotate(-8deg);
+        }
+
+        /* 營業狀態徽章 */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            font-size: 9.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+        .status-open {
+            background: var(--pale-sage);
+            border-color: var(--pale-sage-deep);
+            color: var(--ink);
+        }
+        .status-paused {
+            background: var(--pale-cream);
+            border-color: var(--pale-cream-deep);
+            color: #785B1A;
+        }
+        .status-closed {
+            background: var(--pale-pink);
+            border-color: var(--pale-pink-deep);
+            color: #8C4752;
+        }
+
+        select:disabled {
+            background-color: #F2EEE9 !important;
+            color: #A89E96 !important;
+            cursor: not-allowed !important;
+            opacity: 0.82;
+        }
+
+        /* Leaflet 地圖 */
+        #map {
+            width: 100%;
+            height: 100%;
+            min-height: 360px;
+            z-index: 1;
+            background: #EAE5DC;
+        }
+
+        .leaflet-control-zoom {
+            border: 1.5px solid var(--border-sketch) !important;
+            border-radius: 12px !important;
+            overflow: hidden;
+            box-shadow: 2px 2px 0 rgba(201, 190, 180, 0.45) !important;
+            margin-right: 12px !important;
+            margin-bottom: 118px !important;
+        }
+        .leaflet-control-zoom a {
+            background: var(--card-bg) !important;
+            color: var(--ink) !important;
+            border-bottom: 1px solid var(--border-soft) !important;
+            width: 32px !important;
+            height: 32px !important;
+            line-height: 32px !important;
+            font-weight: 700;
+        }
+
+        /* 六邊形探索迷霧貼紙 SVG 層 */
+        #hex-overlay-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 400;
+            pointer-events: none;
+            overflow: visible;
+        }
+
+        .hex-tile {
+            stroke: rgba(255, 255, 255, 0.82);
+            stroke-width: 1.5;
+            stroke-linejoin: round;
+            transform-box: fill-box;
+            transform-origin: center;
+            transition: opacity 0.28s ease;
+        }
+
+        .hex-tile.tone-a { fill: var(--hex-a, rgba(205, 214, 228, 0.72)); }
+        .hex-tile.tone-b { fill: var(--hex-b, rgba(218, 212, 232, 0.70)); }
+        .hex-tile.tone-c { fill: var(--hex-c, rgba(212, 224, 228, 0.68)); }
+
+        .hex-tile.unlocked {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* 美化版：掀角撕除＋柔光卷起特效 */
+        .hex-tile.peeling {
+            animation: silkyHexPeel 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            transform-origin: 85% 85%;
+        }
+        @keyframes bumpHexPeel {
+            0% {
+                transform: scale(1) rotate(0deg) translate(0, 0);
+                opacity: 0.96;
+            }
+            28% {
+                transform: scale(1.18) rotate(-6deg) translate(-2px, -6px);
+                fill: var(--pale-cream);
+                stroke: #FFFFFF;
+                stroke-width: 2.6;
+                opacity: 1;
+            }
+            65% {
+                transform: scale(0.95) rotate(14deg) translate(12px, -18px);
+                fill: var(--pale-pink);
+                opacity: 0.85;
+            }
+            100% {
+                transform: scale(0.32) rotate(34deg) translate(24px, -36px);
+                fill: #FFFFFF;
+                opacity: 0;
+            }
+        }
+        .hex-tile.peeling {
+            animation: bumpHexPeel 0.62s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+        }
+
+        @keyframes sparklePop {
+            0% { transform: scale(0) translate(0, 0) rotate(0deg); opacity: 1; }
+            60% { opacity: 1; }
+            100% { transform: scale(1.15) translate(var(--dx), var(--dy)) rotate(45deg); opacity: 0; }
+        }
+        .sparkle-particle {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: sparklePop 0.65s ease-out forwards;
+        }
+
+        @keyframes rippleRing {
+            0% { transform: scale(0.3); opacity: 0.9; stroke-width: 3; }
+            100% { transform: scale(2.1); opacity: 0; stroke-width: 0.5; }
+        }
+        .hex-ripple {
+            fill: none;
+            stroke: #FFFFFF;
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: rippleRing 0.58s ease-out forwards;
+        }
+
+        /* BUMP 風格左側垂直探索拉霸（純視覺，無文字） */
+        #explore-gauge-wrap {
+            position: absolute;
+            left: 12px;
+            top: 48%;
+            transform: translateY(-50%);
+            z-index: 445;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .explore-gauge-shell {
+            width: 24px;
+            height: 158px;
+            padding: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(8px);
+            border: 1.8px solid var(--border-sketch);
+            box-shadow: 2.5px 3px 0 rgba(74, 68, 63, 0.16), 0 8px 18px rgba(74, 68, 63, 0.12);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .explore-gauge-shell.rising {
+            transform: scale(1.08);
+        }
+        .explore-gauge-track {
+            position: relative;
+            width: 12px;
+            flex: 1;
+            margin: 3px 0 2px;
+            border-radius: 999px;
+            background: rgba(74, 68, 63, 0.09);
+            overflow: hidden;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        .explore-gauge-fill {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 0%;
+            border-radius: 999px;
+            background: var(--gauge-grad);
+            transition: height 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .explore-gauge-fill::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 35%, rgba(255,255,255,0.22) 100%);
+            border-radius: 999px;
+        }
+        .explore-gauge-knob {
+            position: absolute;
+            left: 50%;
+            bottom: 0%;
+            transform: translate(-50%, 50%);
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #FFFFFF;
+            border: 2px solid var(--ink);
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+            transition: bottom 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* 貼紙圖釘：已去過（實線 + 食物圖標） vs 想吃清單（虛線 + 不同顏色 + 統一圖標 + 無右上角文字標籤） */
+        .sticker-pin-wrap { background: transparent; border: none; }
+        .sticker-pin {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2.4px solid #FFFFFF;
+            box-shadow: 0 4px 10px rgba(74, 68, 63, 0.18), 0 0 0 1.8px var(--pin-border, #DCA6B4);
+            position: relative;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+        .sticker-pin.status-warn {
+            box-shadow: 0 4px 10px rgba(200, 132, 142, 0.35), 0 0 0 2px #C8848E;
+        }
+        .sticker-pin::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%) rotate(45deg);
+            width: 10px;
+            height: 10px;
+            background: inherit;
+            border-right: 2.4px solid #FFFFFF;
+            border-bottom: 2.4px solid #FFFFFF;
+        }
+
+        /* 想吃清單圖釘 */
+        .sticker-pin.wishlist-pin {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: var(--wish-bg) !important;
+            border: 2px dashed var(--wish-border) !important;
+            box-shadow: 0 4px 10px rgba(74, 68, 63, 0.14);
+        }
+        .sticker-pin.wishlist-pin::after {
+            width: 8px;
+            height: 8px;
+            bottom: -5px;
+            background: var(--wish-bg);
+            border-right: 2px dashed var(--wish-border);
+            border-bottom: 2px dashed var(--wish-border);
+        }
+
+        .sticker-pin:hover, .sticker-pin.active {
+            transform: scale(1.16) translateY(-5px);
+            z-index: 999 !important;
+        }
+        .sticker-pin-badge {
+            position: absolute;
+            top: -7px;
+            right: -7px;
+            min-width: 20px;
+            height: 18px;
+            padding: 0 3px;
+            border-radius: 999px;
+            background: var(--pale-cream);
+            border: 1.4px solid var(--border-sketch);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-weight: 800;
+            box-shadow: 0 2px 4px rgba(74, 68, 63, 0.14);
+        }
+
+        .review-tag-pill {
+            background: var(--card-bg);
+            border: 1.5px solid var(--border-sketch);
+            color: var(--ink);
+            border-radius: 999px;
+            transition: all 0.16s ease;
+            cursor: pointer;
+        }
+        .review-tag-pill.selected {
+            background: var(--pale-pink);
+            border-color: var(--pale-pink-deep);
+            font-weight: 700;
+            box-shadow: 1px 2px 0 rgba(220, 166, 180, 0.45);
+        }
+
+        .sheet-panel {
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+        }
+        .sheet-panel.closed {
+            transform: translateY(125%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .detect-banner {
+            transition: transform 0.34s cubic-bezier(0.22, 1.15, 0.36, 1), opacity 0.22s ease;
+        }
+        .detect-banner.closed {
+            transform: translateY(-135%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .btn-sketch {
+            border: 1.5px solid var(--border-sketch);
+            box-shadow: 0 2px 0 rgba(74, 68, 63, 0.10);
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .btn-sketch:active {
+            transform: translateY(1.5px);
+            box-shadow: 0 0.5px 0 rgba(74, 68, 63, 0.10);
+        }
+
+        /* 可愛懸浮膠囊底部導覽列 */
+        .floating-nav-wrap {
+            position: absolute;
+            bottom: 12px;
+            left: 16px;
+            right: 16px;
+            z-index: 540;
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+        }
+        .floating-nav {
+            pointer-events: auto;
+            width: 100%;
+            max-width: 340px;
+            padding: 5px 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            border: 1.7px solid var(--border-sketch);
+            box-shadow: 0 10px 26px -6px rgba(74, 68, 63, 0.18), 3px 3px 0 rgba(201, 190, 180, 0.38);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+        }
+        .floating-nav-btn {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 8px 10px;
+            border-radius: 999px;
+            border: 1.5px solid transparent;
+            transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+        .floating-nav-btn.active {
+            background: var(--pale-cream);
+            border-color: var(--pale-cream-deep);
+            transform: translateY(-2px);
+            box-shadow: 0 3px 0 rgba(223, 198, 132, 0.45);
+        }
+
+        /* ====== 主題切換：暖系手帳風 (預設) ====== */
+        body[data-theme="journal"] {
+            --hex-a: rgba(205, 214, 228, 0.72);
+            --hex-b: rgba(218, 212, 232, 0.70);
+            --hex-c: rgba(212, 224, 228, 0.68);
+            --gauge-grad: linear-gradient(to top, #DCA6B4 0%, #EBC3CE 55%, #FCE6A6 100%);
+        }
+
+        /* ====== 主題切換：街頭貼紙 ====== */
+        body[data-theme="bump"] {
+            background: #2F5BEA;
+            --paper-bg: #FFF6DC;
+            --card-bg: #FFFFFF;
+            --ink: #1D1D2B;
+            --ink-muted: #666672;
+            --border-sketch: #1D1D2B;
+            --border-soft: #E4E4EA;
+            --pale-blue: #9DB4FF;
+            --pale-blue-deep: #1D1D2B;
+            --pale-lavender: #FFC2E0;
+            --pale-lavender-deep: #1D1D2B;
+            --pale-pink: #FF9C86;
+            --pale-pink-deep: #1D1D2B;
+            --pale-sage: #8FE0B0;
+            --pale-sage-deep: #1D1D2B;
+            --pale-cream: #FFD23F;
+            --pale-cream-deep: #1D1D2B;
+            --wish-bg: #A5F3FC;
+            --wish-border: #1D1D2B;
+            --hex-a: rgba(47, 91, 234, 0.62);
+            --hex-b: rgba(255, 107, 74, 0.58);
+            --hex-c: rgba(255, 210, 63, 0.72);
+            --gauge-grad: linear-gradient(to top, #2F5BEA 0%, #FF6B4A 55%, #FFD23F 100%);
+        }
+        body[data-theme="bump"] .dot-paper {
+            background: #FFF6DC radial-gradient(rgba(255, 107, 74, 0.35) 2px, transparent 2.5px) 0 0/14px 14px;
+        }
+        body[data-theme="bump"] h1 {
+            font-family: 'Dela Gothic One', 'Noto Sans TC', sans-serif;
+            font-weight: 400;
+        }
+        body[data-theme="bump"] h2,
+        body[data-theme="bump"] h3 {
+            font-family: 'Nunito', 'Noto Sans TC', sans-serif;
+            font-weight: 700;
+        }
+        body[data-theme="bump"] #view-list h3 {
+            font-weight: 700;
+            letter-spacing: 0.01em;
+        }
+        body[data-theme="bump"] header {
+            background: #FFD23F !important;
+            border-bottom: 3px solid #1D1D2B !important;
+        }
+        body[data-theme="bump"] .sketch-card,
+        body[data-theme="bump"] .polaroid-card {
+            border: 2.4px solid #1D1D2B;
+            border-radius: 20px;
+            box-shadow: 4px 4px 0 #1D1D2B;
+        }
+        body[data-theme="bump"] .sketch-card:nth-of-type(odd) {
+            rotate: -0.6deg;
+        }
+        body[data-theme="bump"] .sketch-card-dashed {
+            border: 2px dashed #1D1D2B;
+            border-radius: 18px;
+            box-shadow: 3px 3px 0 rgba(29, 29, 43, 0.16);
+        }
+        body[data-theme="bump"] .btn-sketch {
+            border: 2px solid #1D1D2B;
+            box-shadow: 2.5px 2.5px 0 #1D1D2B;
+        }
+        body[data-theme="bump"] .floating-nav {
+            border: 2.4px solid #1D1D2B;
+            box-shadow: 4px 4px 0 #1D1D2B;
+            background: #FFFFFF;
+        }
+        body[data-theme="bump"] .floating-nav-btn.active {
+            background: #FF6B4A;
+            border: 2px solid #1D1D2B;
+            box-shadow: 2px 2px 0 #1D1D2B;
+            rotate: -3deg;
+        }
+        body[data-theme="bump"] .washi-tape { display: none; }
+        body[data-theme="bump"] .sticker-pin {
+            border: 2.5px solid #1D1D2B;
+            box-shadow: 3px 3px 0 #1D1D2B;
+            border-radius: 16px;
+            outline: 3px solid #fff;
+            rotate: -4deg;
+        }
+        body[data-theme="bump"] .sticker-pin.wishlist-pin {
+            border: 2.5px dashed #1D1D2B !important;
+            box-shadow: 3px 3px 0 rgba(29, 29, 43, 0.45);
+        }
+        body[data-theme="bump"] .explore-gauge-shell {
+            border: 2.4px solid #1D1D2B;
+            box-shadow: 3px 3px 0 #1D1D2B;
+            background: #FFFFFF;
+        }
+
+        /* ====== 主題切換：韓式簡約風 ====== */
+        body[data-theme="korean"] {
+            background: #E9E3DA;
+            --paper-bg: #F6F2EB;
+            --card-bg: #FFFDF9;
+            --ink: #3B342F;
+            --ink-muted: #8B8077;
+            --border-sketch: #3B342F;
+            --border-soft: #DDD4C8;
+            --pale-pink: #F4E3DF;
+            --pale-pink-deep: #8C5A50;
+            --pale-cream: #F2EADB;
+            --pale-cream-deep: #3B342F;
+            --pale-blue: #E3E9EA;
+            --pale-blue-deep: #3B342F;
+            --pale-sage: #E4E8DC;
+            --pale-sage-deep: #3B342F;
+            --pale-lavender: #EAE4EA;
+            --pale-lavender-deep: #3B342F;
+            --wish-bg: #EBE6DF;
+            --wish-border: #7A746C;
+            --hex-a: rgba(222, 210, 194, 0.82);
+            --hex-b: rgba(232, 222, 209, 0.82);
+            --hex-c: rgba(212, 199, 184, 0.82);
+            --gauge-grad: linear-gradient(to top, #3B342F 0%, #8B7B6F 60%, #C8B6A2 100%);
+        }
+        body[data-theme="korean"],
+        body[data-theme="korean"] button,
+        body[data-theme="korean"] input,
+        body[data-theme="korean"] select {
+            font-family: 'Nunito', 'PingFang TC', 'Noto Sans TC', sans-serif;
+            letter-spacing: 0.02em;
+        }
+        body[data-theme="korean"] .dot-paper {
+            background: #F6F2EB linear-gradient(90deg, rgba(59, 52, 47, 0.05) 1px, transparent 1px) 0 0/28px 28px;
+        }
+        body[data-theme="korean"] .app-shell,
+        body[data-theme="korean"] .app-shell *:not(.leaflet-container):not(.explore-gauge-shell):not(.explore-gauge-track):not(.explore-gauge-fill):not(.explore-gauge-knob) {
+            border-radius: 10px !important;
+        }
+        body[data-theme="korean"] .app-shell .sketch-card,
+        body[data-theme="korean"] .app-shell .polaroid-card,
+        body[data-theme="korean"] .app-shell .sketch-card-dashed {
+            border: 1px solid #3B342F;
+            outline: 1px solid #3B342F;
+            outline-offset: 3px;
+            box-shadow: none;
+        }
+        body[data-theme="korean"] .app-shell .btn-sketch,
+        body[data-theme="korean"] .app-shell .floating-nav {
+            border: 1px solid #3B342F;
+            box-shadow: none;
+        }
+        body[data-theme="korean"] .washi-tape { display: none; }
+        body[data-theme="korean"] .floating-nav-btn.active {
+            background: #3B342F;
+            border-color: #3B342F;
+            color: #FFFFFF;
+            box-shadow: none;
+        }
+        body[data-theme="korean"] .floating-nav-btn.active svg {
+            stroke: #FFFFFF;
+        }
+        body[data-theme="korean"] .explore-gauge-shell {
+            border: 1px solid #3B342F;
+            box-shadow: none;
+            background: rgba(255, 253, 249, 0.94);
+        }
+    </style>
+<style>[onclick^="simulateNextDayFootprint"]{display:none!important}</style>
+<style>.leaflet-tile-pane { filter: saturate(.55) brightness(1.05); }</style>
+<style>
+#hex-overlay-svg .hex-tile.fresh { fill: var(--pale-pink-deep) !important; stroke: #fff !important; stroke-width: 2.5px !important; stroke-dasharray: 6 4; }
+#hex-overlay-svg .hex-tile.fresh.peeling { stroke-dasharray: none; }
+</style>
+<style>#settings-pane-shortcut, :has(> #settings-tab-shortcut) { display: none !important; }</style>
+</head>
+<body>
+
+    <div class="app-shell">
+
+        <!-- 頂部標題 + 同步 / 撕開今日 / 外觀與捷徑設定 -->
+        <header class="z-20 px-3.5 pt-3 pb-2.5 shrink-0 border-b-[1.5px]" style="background: rgba(250, 248, 245, 0.96); backdrop-filter: blur(8px); border-color: var(--border-soft);">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <!-- 動態主題 MOGU 吉祥物插畫 -->
+                    <div id="mogu-header-logo" class="w-9 h-9 rounded-xl flex items-center justify-center border-[1.6px] shrink-0 overflow-hidden"
+                         style="background: var(--pale-cream); border-color: var(--pale-cream-deep); box-shadow: 2px 2px 0 rgba(223,198,132,0.35);">
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-[17px] font-black leading-none tracking-wider">MOGU</h1>
+                        <p class="text-[9.5px] font-bold mt-0.5 truncate" style="color: var(--ink-muted);">足跡與美食地圖</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="runMapInfoSync(true)" title="同步地圖資訊"
+                            class="btn-sketch px-2 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1"
+                            style="background: var(--pale-blue); border-color: var(--pale-blue-deep);">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/>
+                            <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/>
+                            <path d="M21 3v5h-5"/>
+                            <path d="M3 21v-5h5"/>
+                        </svg>
+                        <span>同步</span>
+                    </button>
+                    <button onclick="peelAccumulatedFootprints()" id="peel-today-btn"
+                            class="btn-sketch px-2.5 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1 relative"
+                            style="background: var(--pale-lavender); border-color: var(--pale-lavender-deep);">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--pale-cream)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.5l-1.9-5.4L5 10.2l5.1-1.9L12 3z"/>
+                        </svg>
+                        <span id="peel-btn-label">撕開今日</span>
+                    </button>
+                    <button onclick="openSettingsModal('theme')" title="介面風格"
+                            class="btn-sketch w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                            style="background: var(--card-bg);">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="13.5" cy="6.5" r="0.8" fill="currentColor"/>
+                            <circle cx="17.5" cy="10.5" r="0.8" fill="currentColor"/>
+                            <circle cx="8.5" cy="7.5" r="0.8" fill="currentColor"/>
+                            <circle cx="6.5" cy="12.5" r="0.8" fill="currentColor"/>
+                            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2c3.1 0 5.4-2.3 5.4-5.4C22 6.1 17.5 2 12 2z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <!-- 地圖頁三欄篩選列 -->
+            <div id="map-filter-bar" class="mt-2">
+                <div class="grid grid-cols-3 gap-1.5">
+                    <div class="relative">
+                        <select id="map-country-select" onchange="onFilterCountryChange(this.value)"
+                                class="w-full appearance-none px-2 py-1.5 pr-5 rounded-xl border-[1.5px] text-[10.5px] font-bold outline-none cursor-pointer truncate"
+                                style="background: var(--card-bg); border-color: var(--border-sketch);">
+                        </select>
+                        <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[8px]" style="color: var(--ink-muted);">▼</span>
+                    </div>
+                    <div class="relative">
+                        <select id="map-region-select" onchange="onFilterRegionChange(this.value)"
+                                class="w-full appearance-none px-2 py-1.5 pr-5 rounded-xl border-[1.5px] text-[10.5px] font-bold outline-none cursor-pointer truncate"
+                                style="background: var(--card-bg); border-color: var(--border-sketch);">
+                        </select>
+                        <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[8px]" style="color: var(--ink-muted);">▼</span>
+                    </div>
+                    <div class="relative">
+                        <select id="map-category-select" onchange="onFilterCategoryChange(this.value)"
+                                class="w-full appearance-none px-2 py-1.5 pr-5 rounded-xl border-[1.5px] text-[10.5px] font-bold outline-none cursor-pointer truncate"
+                                style="background: var(--card-bg); border-color: var(--border-sketch);">
+                        </select>
+                        <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[8px]" style="color: var(--ink-muted);">▼</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主內容區 -->
+        <main class="relative flex-1 overflow-hidden">
+
+            <!-- 1. 地圖探索視圖 -->
+            <section id="view-map" class="w-full h-full relative">
+                <div id="map"></div>
+                <svg id="hex-overlay-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+                <!-- BUMP 風垂直探索拉霸（無文字，隨探索慢慢上升） -->
+                <div id="explore-gauge-wrap" aria-hidden="true">
+                    <div id="explore-gauge-shell" class="explore-gauge-shell">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--pale-cream)" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round">
+                            <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/>
+                        </svg>
+                        <div class="explore-gauge-track">
+                            <div id="explore-gauge-fill" class="explore-gauge-fill"></div>
+                            <div id="explore-gauge-knob" class="explore-gauge-knob"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 若目前切換到尚未撕開的地區，提示尚未探索 -->
+                <div id="unlock-region-banner" class="hidden absolute top-3 left-3 right-3 z-[520] sketch-card p-2.5 flex items-center justify-between gap-2"
+                     style="background: rgba(253, 243, 216, 0.96); border-color: var(--pale-cream-deep);">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-bold leading-snug" id="unlock-region-title">此區域尚未探索</p>
+                        <p class="text-[9.5px]" style="color: var(--ink-muted);">若累積足跡包含此區，點擊右上「撕開今日」即可解鎖；或先加入想吃清單</p>
+                    </div>
+                </div>
+
+                <!-- 偵測到今日停留餐廳詢問卡 -->
+                <div id="detect-banner" class="detect-banner closed absolute top-3 left-3 right-3 z-[525] sketch-card p-3">
+                    <div class="washi-tape" style="background: var(--pale-sage); width: 54px; height: 12px; top: -6px;"></div>
+                    <div class="flex items-start gap-2.5 pt-0.5">
+                        <div id="detect-icon-box" class="w-10 h-10 rounded-xl border-[1.6px] flex items-center justify-center shrink-0"
+                             style="background: var(--pale-cream); border-color: var(--pale-cream-deep);"></div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-[11.5px] font-bold leading-snug">
+                                今日停留偵測：<span style="background: var(--pale-pink); padding: 0 4px; border-radius: 4px;">大戶屋（台灣・南港）</span>，要貼進手帳嗎？
+                            </p>
+                            <div class="flex items-center gap-1.5 mt-2">
+                                <button onclick="acceptDetectedPlace()" class="btn-sketch px-3 py-1 rounded-lg text-[11px] font-bold"
+                                        style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">對，我有去</button>
+                                <button onclick="changeDetectedPlace()" class="btn-sketch px-2.5 py-1 rounded-lg text-[11px] font-bold"
+                                        style="background: var(--pale-blue); border-color: var(--pale-blue-deep);">換別家</button>
+                                <button onclick="dismissDetectedPlace()" class="btn-sketch px-2.5 py-1 rounded-lg text-[11px] font-bold"
+                                        style="background: var(--paper-bg); color: var(--ink-muted);">先略過</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 左下角迷你圖例 -->
+                <div class="absolute bottom-20 right-3 z-[500] px-2.5 py-1.5 rounded-xl border-[1.5px] text-[10px] font-bold flex items-center gap-2 shadow-sm"
+                     style="background: rgba(255, 255, 255, 0.94); border-color: var(--border-sketch);">
+                    <span class="flex items-center gap-1">
+                        <span class="inline-block w-3 h-3 rounded-sm border-[1.6px]" style="background: var(--pale-pink); border-color: var(--pale-pink-deep);"></span> 已去過
+                    </span>
+                    <span class="flex items-center gap-1">
+                        <span class="inline-block w-3 h-3 rounded-sm border-[1.6px] border-dashed" style="background: var(--wish-bg); border-color: var(--wish-border);"></span> 想吃
+                    </span>
+                </div>
+
+                <!-- 底部彈出：方框手帳圖卡 -->
+                <div id="detail-sheet" class="sheet-panel closed absolute bottom-20 left-3 right-3 z-[530] sketch-card p-3.5">
+                    <div class="washi-tape" id="sheet-tape" style="background: var(--pale-pink);"></div>
+
+                    <div class="flex items-start justify-between gap-2 pt-1">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div id="sheet-icon-box" class="w-11 h-11 rounded-xl border-[1.6px] flex items-center justify-center shrink-0"></div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1 flex-wrap">
+                                    <span id="sheet-cat-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-md border">拉麵</span>
+                                    <span id="sheet-region-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-md border"
+                                          style="background: var(--pale-blue); border-color: var(--pale-blue-deep);">台灣・南港</span>
+                                    <span id="sheet-status-badge" class="status-badge status-open">營業中</span>
+                                </div>
+                                <h2 id="sheet-name" class="text-[15px] font-bold mt-0.5 truncate">店名</h2>
+                            </div>
+                        </div>
+                        <button onclick="closeSheet()" class="w-7 h-7 rounded-lg border flex items-center justify-center text-xs shrink-0"
+                                style="background: var(--paper-bg); border-color: var(--border-sketch); color: var(--ink-muted);">✕</button>
+                    </div>
+
+                    <div class="mt-1.5 flex items-center justify-between text-[11px]">
+                        <span id="sheet-stars" class="font-bold tracking-wider"></span>
+                        <div class="flex items-center gap-1.5">
+                            <span id="sheet-visit-wrap" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                                  style="background: var(--pale-cream); border-color: var(--pale-cream-deep);">
+                                <span id="sheet-visit-count">已訪 1 次</span>
+                            </span>
+                            <span id="sheet-date" style="color: var(--ink-muted);"></span>
+                        </div>
+                    </div>
+
+                    <div id="sheet-meta" class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px]" style="color: var(--ink-muted);"></div>
+
+                    <div id="sheet-tags" class="mt-2 flex flex-wrap gap-1"></div>
+                    <p id="sheet-note" class="mt-1.5 text-[11.5px] leading-relaxed px-2.5 py-1.5 rounded-lg border border-dashed"
+                       style="background: var(--paper-bg); border-color: var(--border-sketch);"></p>
+
+                    <div class="mt-2.5 flex items-center gap-1.5">
+                        <a id="sheet-map-link" href="#" target="_blank" rel="noopener noreferrer"
+                           class="btn-sketch flex-1 py-2 rounded-xl text-center text-[11.5px] font-bold flex items-center justify-center gap-1">
+                            <span id="sheet-map-link-text">開啟 Google Maps</span>
+                        </a>
+                        <button onclick="editSelected()" class="btn-sketch px-3 py-2 rounded-xl text-[11.5px] font-bold"
+                                style="background: var(--paper-bg);">編輯</button>
+                        <button onclick="deleteSelected()" class="btn-sketch px-3 py-2 rounded-xl text-[11.5px] font-bold"
+                                style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">刪除</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 美食清單視圖（僅保留：已去過 / 想吃） -->
+            <section id="view-list" class="w-full h-full overflow-y-auto dot-paper p-3.5 hidden pb-24 space-y-3">
+                <div class="sketch-card p-3 space-y-2">
+                    <div class="washi-tape" style="background: var(--pale-cream); width: 52px; height: 12px; top: -6px;"></div>
+                    <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl border text-[11px] font-bold" style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                        <button onclick="setListRecordFilter('visited')" id="list-tab-visited" class="py-1.5 rounded-lg transition">已去過</button>
+                        <button onclick="setListRecordFilter('wishlist')" id="list-tab-wishlist" class="py-1.5 rounded-lg transition">想吃</button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <div class="relative">
+                            <select id="list-country-select" onchange="onFilterCountryChange(this.value)"
+                                    class="w-full appearance-none px-2 py-1.5 pr-5 rounded-xl border-[1.5px] text-[10.5px] font-bold outline-none cursor-pointer truncate"
+                                    style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                            </select>
+                            <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[8px]" style="color: var(--ink-muted);">▼</span>
+                        </div>
+                        <div class="relative">
+                            <select id="list-region-select" onchange="onFilterRegionChange(this.value)"
+                                    class="w-full appearance-none px-2 py-1.5 pr-5 rounded-xl border-[1.5px] text-[10.5px] font-bold outline-none cursor-pointer truncate"
+                                    style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                            </select>
+                            <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[8px]" style="color: var(--ink-muted);">▼</span>
+                        </div>
+                        <div class="relative">
+                            <select id="list-category-select" onchange="onFilterCategoryChange(this.value)"
+                                    class="w-full appearance-none px-2 py-1.5 pr-5 rounded-xl border-[1.5px] text-[10.5px] font-bold outline-none cursor-pointer truncate"
+                                    style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                            </select>
+                            <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[8px]" style="color: var(--ink-muted);">▼</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="search-input" type="text" oninput="renderAll()" placeholder="搜尋店名、標籤、備註..."
+                               class="w-full px-3 py-1.5 rounded-xl border-[1.5px] text-xs outline-none"
+                               style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                        <button id="list-add-wish" onclick="openWishModal()" class="btn-sketch shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold"
+                                style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">＋ 想吃</button>
+                    </div>
+                </div>
+
+                <div id="list-cards" class="space-y-3"></div>
+            </section>
+
+            <!-- 3. 探索總結視圖（我的圖章收集簿） -->
+            <section id="view-summary" class="w-full h-full overflow-y-auto dot-paper p-3.5 hidden pb-24 space-y-3.5">
+                <!-- 頂部：主題聯動專屬圖章 + 拍立得解鎖進度卡 -->
+                <div class="polaroid-card">
+                    <div class="washi-tape" style="background: var(--pale-pink); width: 78px;"></div>
+                    <div class="flex items-center justify-between gap-2 pt-1.5 pb-2.5 px-1 border-b border-dashed" style="border-color: var(--border-sketch);">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div id="summary-hero-stamp" class="shrink-0 -rotate-3 drop-shadow-sm"></div>
+                            <div class="min-w-0">
+                                <h2 class="text-[15px] font-bold tracking-wide leading-tight truncate">我的圖章收集簿</h2>
+                                <p id="summary-theme-subtitle" class="text-[9.5px] mt-0.5" style="color: var(--ink-muted);">解鎖每個角落，收集專屬櫻花印記</p>
+                            </div>
+                        </div>
+                        <span id="summary-pct-badge" class="shrink-0 px-2 py-0.5 rounded-full border-[1.5px] text-[10px] font-bold -rotate-2"
+                              style="background: var(--pale-cream); border-color: var(--pale-cream-deep);">0%</span>
+                    </div>
+                    <div class="mt-2.5 px-1">
+                        <div class="flex justify-between text-[10px] font-bold mb-1" style="color: var(--ink-muted);">
+                            <span id="summary-progress-label">迷霧解鎖進度</span>
+                            <span id="summary-region-ratio">0 / 0 地區</span>
+                        </div>
+                        <div class="w-full h-3.5 rounded-full p-0.5 border-[1.5px]" style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                            <div id="summary-progress-bar" class="h-full rounded-full transition-all duration-500"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 張虛線方格統計貼紙 -->
+                <div id="summary-kpis" class="grid grid-cols-2 gap-2.5"></div>
+
+                <!-- 已解鎖圖章（細到每間地點與造訪次數） -->
+                <div class="sketch-card p-3.5">
+                    <div class="washi-tape tilt-right" style="background: var(--pale-blue);"></div>
+                    <div class="flex items-center justify-between gap-2 pt-1 mb-2.5">
+                        <h3 class="text-[13px] font-bold tracking-wide">已解鎖圖章</h3>
+                        <div class="relative">
+                            <select id="summary-country-select" onchange="onSummaryCountryChange(this.value)"
+                                    class="appearance-none px-2.5 py-1 pr-6 rounded-xl border-[1.4px] text-[10.5px] font-bold outline-none cursor-pointer"
+                                    style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                            </select>
+                            <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[8px]" style="color: var(--ink-muted);">▼</span>
+                        </div>
+                    </div>
+                    <div id="summary-regions" class="space-y-2.5"></div>
+                </div>
+
+                <!-- 料理類別橫條圖 -->
+                <div class="sketch-card p-3.5">
+                    <div class="washi-tape" style="background: var(--pale-lavender);"></div>
+                    <h3 class="text-[13px] font-bold pt-1 mb-2.5 tracking-wide">美食類別收集帳</h3>
+                    <div id="summary-categories" class="space-y-2"></div>
+                </div>
+
+                <!-- 手機捷徑與介面風格快速入口 -->
+                <div class="sketch-card p-3 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div id="summary-shortcut-mini-icon" class="w-10 h-10 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 overflow-hidden"
+                             style="background: var(--pale-cream); border-color: var(--pale-cream-deep);"></div>
+                        <div class="min-w-0">
+                            <div class="text-[12px] font-bold truncate">手機捷徑圖示與風格設定</div>
+                            <div class="text-[9.5px] truncate" style="color: var(--ink-muted);">更換主題插畫、自訂桌面捷徑與圖片</div>
+                        </div>
+                    </div>
+                    <button onclick="openSettingsModal('shortcut')" class="btn-sketch shrink-0 px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold"
+                            style="background: var(--pale-lavender); border-color: var(--pale-lavender-deep);">設定捷徑</button>
+                </div>
+
+                <!-- 同步地圖資訊 + 測試多日足跡疊加 -->
+                <div class="sketch-card-dashed p-3 text-[10.5px] leading-relaxed" style="background: var(--paper-bg); border-color: var(--pale-cream-deep);">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <div class="font-bold">同步地圖與足跡測試</div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="simulateNextDayFootprint()" class="btn-sketch px-2 py-1 rounded-lg text-[10px] font-bold shrink-0"
+                                    style="background: var(--pale-lavender); border-color: var(--pale-lavender-deep);">＋模擬隔日足跡</button>
+                            <button onclick="runMapInfoSync(true)" class="btn-sketch px-2 py-1 rounded-lg text-[10px] font-bold shrink-0"
+                                    style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">同步地圖</button>
+                        </div>
+                    </div>
+                    <p style="color: var(--ink-muted);">
+                        開啟網頁時會自動比對已解鎖店家的狀態、營業時間與價位；若多天未開啟，新足跡將持續疊加，點擊右上「撕開今日」可一次解鎖。
+                    </p>
+                </div>
+
+                <!-- JSON 備份與還原 -->
+                <div class="sketch-card-dashed p-3 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-[11.5px] font-bold">手帳資料備份 (JSON)</div>
+                        <div class="text-[9.5px] truncate" style="color: var(--ink-muted);">保存所有貼紙、營業狀態與已解鎖區域</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="exportData()" class="btn-sketch px-2.5 py-1 rounded-lg text-[10.5px] font-bold"
+                                style="background: var(--pale-blue); border-color: var(--pale-blue-deep);">匯出</button>
+                        <label class="btn-sketch px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer"
+                               style="background: var(--pale-sage); border-color: var(--pale-sage-deep);">
+                            匯入
+                            <input type="file" accept=".json" onchange="importData(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- 可愛懸浮膠囊底部導覽列 -->
+        <div class="floating-nav-wrap">
+            <nav class="floating-nav">
+                <button onclick="switchTab('map')" id="nav-map" class="floating-nav-btn">
+                    <span id="nav-icon-map" class="flex items-center justify-center"></span>
+                    <span class="text-[11px] font-bold">地圖</span>
+                </button>
+                <button onclick="switchTab('list')" id="nav-list" class="floating-nav-btn">
+                    <span id="nav-icon-list" class="flex items-center justify-center"></span>
+                    <span class="text-[11px] font-bold">清單</span>
+                </button>
+                <button onclick="switchTab('summary')" id="nav-summary" class="floating-nav-btn">
+                    <span id="nav-icon-summary" class="flex items-center justify-center"></span>
+                    <span class="text-[11px] font-bold">圖章簿</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- 介面風格 & 手機捷徑設定彈窗 -->
+        <div id="settings-modal" class="hidden fixed inset-0 z-[640] flex items-center justify-center p-4"
+             style="background: rgba(74, 68, 63, 0.36); backdrop-filter: blur(2px);">
+            <div class="sketch-card dot-paper w-full max-w-[395px] max-h-[88vh] overflow-y-auto p-4">
+                <div class="washi-tape" style="background: var(--pale-cream);"></div>
+                <div class="flex items-center justify-between pt-1 mb-3">
+                    <h2 class="text-[15px] font-bold">外觀風格</h2>
+                    <button onclick="closeSettingsModal()" class="w-7 h-7 rounded-lg border text-xs flex items-center justify-center"
+                            style="background: var(--card-bg); border-color: var(--border-sketch);">✕</button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1 p-1 rounded-xl border text-[11px] font-bold mb-3"
+                     style="background: var(--card-bg); border-color: var(--border-sketch);">
+                    <button type="button" onclick="switchSettingsTab('theme')" id="settings-tab-theme" class="py-1.5 rounded-lg transition">介面風格</button>
+                    <button type="button" onclick="switchSettingsTab('shortcut')" id="settings-tab-shortcut" class="py-1.5 rounded-lg transition">手機捷徑</button>
+                </div>
+
+                <!-- 1. 介面風格面板 -->
+                <div id="settings-pane-theme" class="space-y-2.5 text-xs">
+                    <p class="text-[10.5px]" style="color: var(--ink-muted);">切換後將同步改變介面配色、MOGU 插畫、地圖貼紙與圖章簿造型。</p>
+                    <div id="theme-cards-list" class="space-y-2"></div>
+                </div>
+
+                <!-- 2. 手機捷徑面板 -->
+                <div id="settings-pane-shortcut" class="hidden space-y-3 text-xs">
+                    <div class="sketch-card-dashed p-3 flex items-center gap-3.5" style="background: rgba(255,255,255,0.75);">
+                        <div class="flex flex-col items-center shrink-0">
+                            <div id="shortcut-phone-preview" class="w-16 h-16 rounded-[16px] border-2 flex items-center justify-center shadow-md overflow-hidden"
+                                 style="background: var(--pale-cream); border-color: var(--border-sketch);"></div>
+                            <span id="shortcut-name-preview" class="text-[10px] font-bold mt-1 max-w-[76px] truncate">MOGU 記美食</span>
+                        </div>
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="text-[11.5px] font-bold">手機主畫面捷徑預覽</div>
+                            <p class="text-[10px] leading-relaxed" style="color: var(--ink-muted);">
+                                選擇喜歡的捷徑圖示與動作，可下載圖示或直接使用捷徑網址加到手機桌面。
+                            </p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold mb-1">1. 捷徑開啟動作</label>
+                        <select id="shortcut-action-select" onchange="updateShortcutPreview()"
+                                class="w-full px-2.5 py-2 rounded-xl border-[1.5px] outline-none font-bold"
+                                style="background: var(--card-bg); border-color: var(--border-sketch);">
+                            <option value="add">快速新增想吃店家</option>
+                            <option value="peel">一鍵撕開累積足跡</option>
+                            <option value="wishlist">開啟想吃清單</option>
+                            <option value="map">直接開啟探索地圖</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold mb-1">2. 捷徑顯示名稱</label>
+                        <input id="shortcut-name-input" type="text" maxlength="14" value="MOGU 記美食" oninput="updateShortcutPreview()"
+                               class="w-full px-3 py-2 rounded-xl border-[1.5px] outline-none font-bold"
+                               style="background: var(--card-bg); border-color: var(--border-sketch);">
+                    </div>
+
+                    <div>
+                        <label class="block font-bold mb-1.5">3. 選擇捷徑對應圖片</label>
+                        <div id="shortcut-icon-grid" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button" onclick="downloadShortcutIconPng()" class="btn-sketch py-2 rounded-xl font-bold text-[11px]"
+                                style="background: var(--pale-blue); border-color: var(--pale-blue-deep);">下載捷徑圖片 (PNG)</button>
+                        <button type="button" onclick="saveAndApplyShortcut()" class="btn-sketch py-2 rounded-xl font-bold text-[11px]"
+                                style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">套用並複製捷徑連結</button>
+                    </div>
+                    <p class="text-[9.5px] leading-relaxed px-2.5 py-2 rounded-xl border border-dashed" style="background: var(--paper-bg); border-color: var(--border-sketch); color: var(--ink-muted);">
+                        <strong>手機設定方式：</strong><br>
+                        • iPhone：打開「捷徑」App → 打開 URL（貼上複製的捷徑連結）→ 加入主畫面並選取剛下載的 PNG 圖片。<br>
+                        • Android / Safari：套用後點擊瀏覽器「加到主畫面」，即會自動使用您挑選的圖示與名稱。
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 同步地圖資訊：更新提醒彈窗 -->
+        <div id="status-alert-modal" class="hidden fixed inset-0 z-[650] flex items-center justify-center p-4"
+             style="background: rgba(74, 68, 63, 0.36); backdrop-filter: blur(2px);">
+            <div class="sketch-card dot-paper w-full max-w-[390px] max-h-[84vh] overflow-y-auto p-4">
+                <div class="washi-tape" style="background: var(--pale-blue);"></div>
+                <div class="flex items-start justify-between gap-2 pt-1 mb-2.5">
+                    <div>
+                        <h2 id="status-alert-title" class="text-[14.5px] font-bold">發現地圖資訊更新</h2>
+                        <p class="text-[10px] mt-0.5" style="color: var(--ink-muted);">已自動比對已解鎖區域的 Google Maps / Naver Map 模擬資料</p>
+                    </div>
+                    <button onclick="closeStatusAlertModal()" class="w-7 h-7 rounded-lg border text-xs flex items-center justify-center shrink-0"
+                            style="background: var(--card-bg); border-color: var(--border-sketch);">✕</button>
+                </div>
+                <div id="status-alert-list" class="space-y-2.5"></div>
+                <button onclick="closeStatusAlertModal()" class="btn-sketch w-full mt-3 py-2 rounded-xl text-xs font-bold"
+                        style="background: var(--paper-bg);">稍後再處理</button>
+            </div>
+        </div>
+
+        <!-- 新增 / 編輯美食貼紙彈窗 -->
+        <div id="form-modal" class="hidden fixed inset-0 z-[600] flex items-center justify-center p-4"
+             style="background: rgba(74, 68, 63, 0.32); backdrop-filter: blur(2px);">
+            <div class="sketch-card dot-paper w-full max-w-[395px] max-h-[88vh] overflow-y-auto p-4">
+                <div class="washi-tape" style="background: var(--pale-lavender);"></div>
+
+                <div class="flex items-center justify-between mb-3 pt-1">
+                    <h2 id="modal-title" class="text-[15px] font-bold">新的美食貼紙</h2>
+                    <button onclick="closeFormModal()" class="w-7 h-7 rounded-lg border text-xs flex items-center justify-center"
+                            style="background: var(--card-bg); border-color: var(--border-sketch);">✕</button>
+                </div>
+
+                <form id="place-form" onsubmit="savePlace(event)" class="space-y-2.5 text-xs">
+                    <input type="hidden" id="field-id">
+                    <input type="hidden" id="field-record-type" value="visited">
+                    <input type="hidden" id="field-visit-count" value="1">
+                    <input type="hidden" id="field-status" value="營業中">
+                    <input type="hidden" id="field-hours" value="">
+                    <input type="hidden" id="field-price" value="">
+                    <input type="hidden" id="field-map-url" value="">
+
+                    <!-- 紀錄類型：已去過 vs 想吃 -->
+                    <div id="form-record-type-switch" class="grid grid-cols-2 gap-1.5 p-1 rounded-xl border" style="background: var(--card-bg); border-color: var(--border-sketch);">
+                        <button type="button" onclick="setFormRecordType('visited')" id="form-type-visited"
+                                class="py-1.5 rounded-lg text-[11px] font-bold transition">已去過</button>
+                        <button type="button" onclick="setFormRecordType('wishlist')" id="form-type-wishlist"
+                                class="py-1.5 rounded-lg text-[11px] font-bold transition">想吃</button>
+                    </div>
+
+                    <div class="relative">
+                        <label class="block font-bold mb-1">店名 *（輸入時即時搜尋地圖）</label>
+                        <input id="field-name" required type="text" autocomplete="off"
+                               oninput="onNameSearchInput(this.value)"
+                               onfocus="onNameSearchInput(this.value)"
+                               placeholder="輸入店名，例如：屋馬、一蘭、釜山"
+                               class="w-full px-3 py-2 rounded-xl border-[1.5px] outline-none" style="background: var(--card-bg); border-color: var(--border-sketch);">
+                        <div id="place-search-results" class="hidden mt-1 rounded-xl border-[1.5px] overflow-hidden shadow-md max-h-48 overflow-y-auto"
+                             style="background: var(--card-bg); border-color: var(--border-sketch);"></div>
+                        <div id="auto-filled-preview" class="hidden mt-1.5 px-2.5 py-2 rounded-xl border border-dashed text-[10.5px] space-y-0.5"
+                             style="background: rgba(220, 232, 223, 0.45); border-color: var(--pale-sage-deep);">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-bold mb-1">國家 *</label>
+                            <select id="field-country" onchange="syncFormRegions(); onNameSearchInput(document.getElementById('field-name').value);" required
+                                    class="w-full px-2.5 py-2 rounded-xl border-[1.5px] outline-none" style="background: var(--card-bg); border-color: var(--border-sketch);"></select>
+                        </div>
+                        <div>
+                            <label id="field-region-label" class="block font-bold mb-1">已探索地區 *</label>
+                            <select id="field-region" required
+                                    class="w-full px-2.5 py-2 rounded-xl border-[1.5px] outline-none" style="background: var(--card-bg); border-color: var(--border-sketch);"></select>
+                        </div>
+                    </div>
+
+                    <!-- 食物種類下拉 + 自動鎖定手繪 SVG 圖標 -->
+                    <div id="form-food-category-row" class="grid grid-cols-3 gap-2">
+                        <div class="col-span-2">
+                            <label class="block font-bold mb-1">食物種類 *</label>
+                            <select id="field-category" onchange="syncLockedIcon()"
+                                    class="w-full px-2.5 py-2 rounded-xl border-[1.5px] outline-none" style="background: var(--card-bg); border-color: var(--border-sketch);"></select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">鎖定圖標</label>
+                            <div id="locked-icon-badge"
+                                 class="w-full h-[35px] rounded-xl border-[1.5px] flex items-center justify-center select-none"
+                                 style="background: var(--pale-blue); border-color: var(--pale-blue-deep);">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="form-wishlist-icon-row" class="hidden"></div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label id="field-stars-label" class="block font-bold mb-1">喜愛程度</label>
+                            <select id="field-stars" class="w-full px-2.5 py-2 rounded-xl border-[1.5px] outline-none" style="background: var(--card-bg); border-color: var(--border-sketch);">
+                                <option value="5">5 顆星</option>
+                                <option value="4">4 顆星</option>
+                                <option value="3">3 顆星</option>
+                                <option value="2">2 顆星</option>
+                                <option value="1">1 顆星</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label id="field-date-label" class="block font-bold mb-1">造訪日期</label>
+                            <input id="field-date" type="date"
+                                   class="w-full px-2 py-2 rounded-xl border-[1.5px] outline-none" style="background: var(--card-bg); border-color: var(--border-sketch);">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold mb-1.5">快捷感受標籤（點一下就好）</label>
+                        <div id="form-review-tags" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold mb-1">簡短一行備註（選填）</label>
+                        <input id="field-note" type="text" placeholder="例如：必點炙燒鮭魚肚"
+                               class="w-full px-3 py-2 rounded-xl border-[1.5px] outline-none" style="background: var(--card-bg); border-color: var(--border-sketch);">
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-2">
+                        <button type="button" onclick="closeFormModal()" class="btn-sketch flex-1 py-2.5 rounded-xl font-bold"
+                                style="background: var(--paper-bg);">取消</button>
+                        <button type="submit" class="btn-sketch flex-1 py-2.5 rounded-xl font-bold"
+                                style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">儲存貼紙</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Toast 訊息 -->
+        <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-[700] px-4 py-2 rounded-full text-xs font-bold shadow-md text-center max-w-[90%]"
+             style="background: var(--ink); color: var(--paper-bg);"></div>
+
+    </div>
+
+    <!-- Leaflet.js JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+    <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+    <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
+
+    <script>
+        const STORAGE_KEY_PLACES = 'mogu_places_v5';
+        const STORAGE_KEY_UNLOCKED = 'mogu_unlocked_v5';
+        const STORAGE_KEY_PEELED_PTS = 'mogu_peeled_pts_v5';
+        const STORAGE_KEY_PENDING = 'mogu_pending_v5';
+        const STORAGE_KEY_THEME = 'mogu_theme_v5';
+        const STORAGE_KEY_SHORTCUT = 'mogu_shortcut_v5';
+        const TODAY_STR = new Date().toLocaleDateString('en-CA');
+
+        const THEME_META = {
+            journal: {
+                name: '暖系手帳風',
+                desc: '手繪柔粉點陣紙本・櫻花印記',
+                ink: '#4A443F',
+                sw: 1.65,
+                pink: '#F7E1E6', pinkDeep: '#DCA6B4',
+                cream: '#FDF3D8', creamDeep: '#DFC684',
+                blue: '#DDEBF5', blueDeep: '#96B9CE',
+                lavender: '#E8E2F4', lavenderDeep: '#B5A5D6',
+                sage: '#DCE8DF', sageDeep: '#8FB29A',
+                wishBg: '#D9F0EC', wishBorder: '#5E9E96',
+                stampSubtitle: '解鎖每個角落，收集專屬櫻花印記'
+            },
+            bump: {
+                name: '街頭貼紙',
+                desc: '模切白邊貼紙・粗黑線撞色',
+                ink: '#1D1D2B',
+                sw: 2.1,
+                pink: '#FF9C86', pinkDeep: '#1D1D2B',
+                cream: '#FFD23F', creamDeep: '#1D1D2B',
+                blue: '#9DB4FF', blueDeep: '#1D1D2B',
+                lavender: '#FFC2E0', lavenderDeep: '#1D1D2B',
+                sage: '#8FE0B0', sageDeep: '#1D1D2B',
+                wishBg: '#BDF0F5', wishBorder: '#1D1D2B',
+                stampSubtitle: '走到哪貼到哪，收集潮流貼紙徽章'
+            },
+            korean: {
+                name: '韓式簡約風',
+                desc: '極簡細線燕麥色系・雜誌感排版',
+                ink: '#3B342F',
+                sw: 1.45,
+                pink: '#F4E3DF', pinkDeep: '#D4ADA4',
+                cream: '#F2EADB', creamDeep: '#CDB994',
+                blue: '#E3E9EA', blueDeep: '#AEBFC3',
+                lavender: '#EAE4EA', lavenderDeep: '#C3B5C4',
+                sage: '#E4E8DC', sageDeep: '#B2BCA0',
+                wishBg: '#EFE8DF', wishBorder: '#8C5A50',
+                stampSubtitle: '紀錄生活光影，收藏極簡植物印記'
+            }
+        };
+        // 1. 極簡線條版 MOGU 小蘑菇捧地圖圖示（隨主題變換簡約純色，無文字、無右上角圖案）
+        function getMoguMascotSvg(theme = currentTheme, size = 32) {
+            const styleMap = {
+                journal: { ink: '#4A443F', sw: 2.0, cap: '#D98C7E', spot: '#FAF8F5', body: '#FFFDF9', map: '#DCE8DF', cheek: '#F7E1E6' },
+                bump:    { ink: '#1D1D2B', sw: 2.4, cap: '#FF6B4A', spot: '#FFD23F', body: '#FFFFFF', map: '#9DB4FF', cheek: '#FFC2E0' },
+                korean:  { ink: '#3B342F', sw: 1.7, cap: '#C5B09B', spot: '#FAF8F5', body: '#FFFDF9', map: '#E4E8DC', cheek: '#F4E3DF' }
+            };
+            const { ink, sw, cap, spot, body, map, cheek } = styleMap[theme] || styleMap.journal;
+            const thinSw = (sw * 0.72).toFixed(2);
+            return `
+                <svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 身體 -->
+                    <path d="M13.5 23.5 C12.8 29 13 33.5 14.5 39.5 L33.5 39.5 C35 33.5 35.2 29 34.5 23.5 Z" fill="${body}"/>
+                    <!-- 蘑菇帽與斑點 -->
+                    <path d="M7.5 22.5 C8 11.8 14.8 6.5 24 6.5 C33.2 6.5 40 11.8 40.5 22.5 C35.5 25.2 29.8 25.8 24 25.8 C18.2 25.8 12.5 25.2 7.5 22.5 Z" fill="${cap}"/>
+                    <ellipse cx="16.5" cy="14" rx="2.9" ry="2.0" transform="rotate(-24 16.5 14)" fill="${spot}" stroke="none"/>
+                    <circle cx="31.5" cy="13.8" r="2.2" fill="${spot}" stroke="none"/>
+                    <!-- 腮紅與極簡小表情 -->
+                    <circle cx="17.2" cy="30.2" r="1.8" fill="${cheek}" stroke="none"/>
+                    <circle cx="30.8" cy="30.2" r="1.8" fill="${cheek}" stroke="none"/>
+                    <circle cx="20.2" cy="29" r="1.15" fill="${ink}" stroke="none"/>
+                    <circle cx="27.8" cy="29" r="1.15" fill="${ink}" stroke="none"/>
+                    <path d="M22.7 29.6 Q24 31 25.3 29.6" stroke-width="${thinSw}"/>
+                    <!-- 手捧摺疊小地圖 -->
+                    <path d="M14.5 34 L20.8 32.5 L27.2 34.2 L33.5 32.6 L33.2 41.2 L27 42.6 L20.8 41 L14.8 42.2 Z" fill="${map}"/>
+                    <path d="M20.8 32.5 L20.8 41 M27.2 34.2 L27 42.6" stroke-width="${thinSw}"/>
+                    <!-- 捧著地圖的小手 -->
+                    <path d="M14.5 35.2 C11.6 35.4 11.6 39 14.7 39" fill="${body}"/>
+                    <path d="M33.5 34.8 C36.4 35 36.4 38.6 33.3 38.6" fill="${body}"/>
+                </svg>
+            `;
+        }
+
+        // 2. 全新設計：圖章簿圖章 SVG（街頭貼紙版全面升級為潮流模切貼紙徽章）
+        function getStampSvg(size = 28, theme = currentTheme) {
+            const five = d => [0,72,144,216,288].map(a => `<path d="${d}" transform="rotate(${a})"/>`).join('');
+            const wrap = body => `<svg width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" stroke-linejoin="round" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+            if (theme === 'korean') {
+                return `
+                    <svg width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="50" cy="50" r="44" fill="#FAF9F6" stroke="#2E2C2A" stroke-width="3.2"/>
+                        <circle cx="50" cy="50" r="37" stroke="#9D9488" stroke-width="2" stroke-dasharray="4 4"/>
+                        <path d="M50 72V30" stroke="#2E2C2A" stroke-width="2.6" stroke-linecap="round"/>
+                        <path d="M50 56c-12-2-18-11-16-18 8 1 15 8 16 18z" fill="#CFDCD1" stroke="#2E2C2A" stroke-width="2.2" stroke-linejoin="round"/>
+                        <path d="M50 48c12-2 18-11 16-18-8 1-15 8-16 18z" fill="#E5CFD3" stroke="#2E2C2A" stroke-width="2.2" stroke-linejoin="round"/>
+                        <circle cx="50" cy="27" r="4.5" fill="#F7F3EA" stroke="#2E2C2A" stroke-width="2.2"/>
+                    </svg>
+                `;
+            }
+            if (theme === 'bump') {
+                // 潮流街頭模切貼紙徽章：柔和 12 瓣花邊白底＋粗黑框＋撞色笑臉星星＆迷你閃電
+                const lobes = 12;
+                let scallopPath = '';
+                for (let i = 0; i < lobes; i++) {
+                    const a1 = (i / lobes) * Math.PI * 2;
+                    const aMid = ((i + 0.5) / lobes) * Math.PI * 2;
+                    const a2 = ((i + 1) / lobes) * Math.PI * 2;
+                    const x1 = (50 + 40 * Math.cos(a1)).toFixed(1);
+                    const y1 = (50 + 40 * Math.sin(a1)).toFixed(1);
+                    const cx = (50 + 49 * Math.cos(aMid)).toFixed(1);
+                    const cy = (50 + 49 * Math.sin(aMid)).toFixed(1);
+                    const x2 = (50 + 40 * Math.cos(a2)).toFixed(1);
+                    const y2 = (50 + 40 * Math.sin(a2)).toFixed(1);
+                    scallopPath += (i === 0 ? `M${x1},${y1}` : '') + ` Q${cx},${cy} ${x2},${y2}`;
+                }
+                scallopPath += ' Z';
+                return wrap(`
+                    <path d="${scallopPath}" fill="#FFFFFF" stroke="#1D1D2B" stroke-width="4.5"/>
+                    <circle cx="50" cy="50" r="35" fill="#325BF0" stroke="#1D1D2B" stroke-width="3.2"/>
+                    <circle cx="50" cy="50" r="29" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="5 5" opacity="0.85"/>
+                    <!-- 中央潮流笑臉星星貼紙 -->
+                    <path d="M50 22L57.5 37.5L74.5 39.8L62 51.6L65.2 68.5L50 60.2L34.8 68.5L38 51.6L25.5 39.8L42.5 37.5Z"
+                          fill="#FFD23F" stroke="#1D1D2B" stroke-width="3.4"/>
+                    <circle cx="44.2" cy="48.5" r="2.6" fill="#1D1D2B"/>
+                    <circle cx="55.8" cy="48.5" r="2.6" fill="#1D1D2B"/>
+                    <circle cx="40.2" cy="52" r="2.4" fill="#FF7B63"/>
+                    <circle cx="59.8" cy="52" r="2.4" fill="#FF7B63"/>
+                    <path d="M46.5 53.2C48 55.6 52 55.6 53.5 53.2" stroke="#1D1D2B" stroke-width="2.6"/>
+                    <!-- 左上／右下亮點星芒 -->
+                    <path d="M23 23L25 27.5L29.5 29.5L25 31.5L23 36L21 31.5L16.5 29.5L21 27.5Z" fill="#FF7B63" stroke="#1D1D2B" stroke-width="1.8"/>
+                    <circle cx="75" cy="72" r="4.5" fill="#8FE0B0" stroke="#1D1D2B" stroke-width="2.2"/>
+                `);
+            }
+            return wrap(`<circle cx="50" cy="50" r="45" stroke="#C6AE82" stroke-width="4.5" fill="#FAF8F5"/>
+                <circle cx="50" cy="50" r="36" stroke="#E8A9B5" stroke-width="3" stroke-dasharray="6 5"/>
+                <g transform="translate(50,50)" fill="#F7E1E6" stroke="#E8A9B5" stroke-width="2">${five('M0,-4 C-4,-11 -9,-21 -2,-23 L0,-20 L2,-23 C9,-21 4,-11 0,-4Z')}<circle r="6" fill="#FDF3D8" stroke="#C6AE82"/></g>`);
+        }
+
+        // 3. 統一的「想吃」圖標
+        function getWishlistUnifiedSvg(theme = currentTheme) {
+            const m = THEME_META[theme] || THEME_META.journal;
+            return `
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${m.ink}" stroke-width="${m.sw}" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v13.8l-7-3.8-7 3.8V6a1.5 1.5 0 0 1 1.5-1.5z" fill="#FFFFFF"/>
+                    <path d="M12 7.8l1.1 2.2 2.4.35-1.75 1.7.42 2.45L12 13.35 9.83 14.5l.42-2.45-1.75-1.7 2.4-.35z" fill="${m.wishBg}" stroke="${m.ink}" stroke-width="${Math.max(1.2, m.sw - 0.3)}"/>
+                </svg>
+            `;
+        }
+
+        function getClockIconSvg(theme = currentTheme) {
+            const m = THEME_META[theme] || THEME_META.journal;
+            return `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${m.ink}" stroke-width="${m.sw}" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><circle cx="12" cy="12" r="9" fill="${m.blue}"/><path d="M12 7v5l3 2"/></svg>`;
+        }
+
+        function getPriceIconSvg(theme = currentTheme) {
+            const m = THEME_META[theme] || THEME_META.journal;
+            return `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${m.ink}" stroke-width="${m.sw}" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><circle cx="12" cy="12" r="9" fill="${m.cream}"/><path d="M12 7v10M9.5 9.5c0-1 1.1-1.5 2.5-1.5s2.5.6 2.5 1.7c0 1.8-5 1.5-5 3.6 0 1.2 1.1 1.7 2.5 1.7s2.5-.5 2.5-1.5"/></svg>`;
+        }
+
+        // 4. 食物類別手繪 SVG
+        function getCategorySvg(cat, theme = currentTheme) {
+            const m = THEME_META[theme] || THEME_META.journal;
+            const sw = m.sw;
+            const ink = m.ink;
+            const map = {
+                '燒肉': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="14" rx="7.5" ry="4.5" fill="${m.pink}"/><path d="M8 13.5l8 1M9 11.5l6 1M9 16l6 .5" stroke="${m.pinkDeep}"/><path d="M9 7.5c0-1.1 1-1.1 1-2.2M14 7.5c0-1.1 1-1.1 1-2.2"/></svg>`,
+                '火鍋': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14v4a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5v-4z" fill="${m.pink}"/><path d="M3 12h2M19 12h2"/><path d="M9 8c0-1.2 1-1.2 1-2.4M13 8c0-1.2 1-1.2 1-2.4M17 8c0-1.2 1-1.2 1-2.4"/><path d="M7 14h10" stroke-dasharray="2 2"/></svg>`,
+                '夜市小吃': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="19" x2="18" y2="5"/><rect x="8.5" y="10.5" width="4.5" height="4.5" rx="1.2" transform="rotate(-45 10.7 12.7)" fill="${m.cream}"/><circle cx="14.8" cy="8.6" r="2.3" fill="${m.pink}"/></svg>`,
+                '早午餐': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5" fill="#FFFFFF"/><circle cx="12" cy="12" r="3.2" fill="${m.cream}"/><path d="M6.5 14.5c1.2 2 3.5 3 5.5 3"/></svg>`,
+                '咖啡甜點': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-5z" fill="${m.lavender}"/><path d="M16 11h1.8a2.2 2.2 0 0 1 0 4.4H16"/><path d="M8 7c0-1 1-1 1-2M12 7c0-1 1-1 1-2"/></svg>`,
+                '拉麵': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0z" fill="${m.pink}"/><path d="M8 12c0-2 1.2-2.2 1.2-4M12 12c0-2 1.2-2.2 1.2-4M16 12c0-2 1.2-2.2 1.2-4"/><path d="M7 19h10"/><circle cx="15.5" cy="14" r="1.4" fill="${m.cream}"/></svg>`,
+                '壽司/日料': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="8" rx="3" fill="#FFFFFF"/><path d="M4 12c0-2.5 3.5-4.5 8-4.5s8 2 8 4.5" fill="${m.pink}"/><path d="M9 8.5l2.5 3M13 8.2l2.2 3.2" stroke="${m.pinkDeep}"/></svg>`,
+                '韓式料理': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14v3a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-3z" fill="${m.cream}"/><path d="M5 12c0-2.5 3-4 7-4s7 1.5 7 4" fill="${m.pink}"/><circle cx="12" cy="11" r="1.5" fill="#FFFFFF"/></svg>`,
+                '健康餐盒': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3" fill="${m.sage}"/><circle cx="9.5" cy="11.5" r="2.5" fill="#FFFFFF"/><circle cx="15" cy="10.5" r="1.8" fill="${m.pink}"/><circle cx="14.5" cy="14.5" r="1.6" fill="${m.cream}"/></svg>`,
+                '當地小吃': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/><circle cx="9" cy="15" r="2.6" fill="${m.pink}"/><circle cx="12.5" cy="11.5" r="2.6" fill="#FFFFFF"/><circle cx="16" cy="8" r="2.6" fill="${m.sage}"/></svg>`,
+                '其他': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5L4.5 17.5a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L12 5z" fill="#FFFFFF"/><rect x="9.5" y="15.5" width="5" height="5" rx="0.8" fill="${ink}"/></svg>`
+            };
+            return map[cat] || map['其他'];
+        }
+
+        function getCategoryColors(cat, theme = currentTheme) {
+            const m = THEME_META[theme] || THEME_META.journal;
+            const palette = {
+                '燒肉': { bg: m.pink, border: m.pinkDeep },
+                '火鍋': { bg: m.pink, border: m.pinkDeep },
+                '夜市小吃': { bg: m.cream, border: m.creamDeep },
+                '早午餐': { bg: m.cream, border: m.creamDeep },
+                '咖啡甜點': { bg: m.lavender, border: m.lavenderDeep },
+                '拉麵': { bg: m.pink, border: m.pinkDeep },
+                '壽司/日料': { bg: m.blue, border: m.blueDeep },
+                '韓式料理': { bg: m.cream, border: m.creamDeep },
+                '健康餐盒': { bg: m.sage, border: m.sageDeep },
+                '當地小吃': { bg: m.lavender, border: m.lavenderDeep },
+                '其他': { bg: m.blue, border: m.blueDeep }
+            };
+            return palette[cat] || { bg: m.blue, border: m.blueDeep };
+        }
+
+        const CATEGORY_NAMES = ['燒肉', '火鍋', '夜市小吃', '早午餐', '咖啡甜點', '拉麵', '壽司/日料', '韓式料理', '健康餐盒', '當地小吃', '其他'];
+
+        const COUNTRY_REGIONS = {
+            '台灣': ['南港', '樹林', '花蓮', '台中'],
+            '韓國': ['釜山', '首爾'],
+            '冰島': ['雷克雅維克']
+        };
+
+        const REGION_CENTERS = {
+            '南港': { lat: 25.0545, lng: 121.6122, zoom: 14 },
+            '樹林': { lat: 24.9912, lng: 121.4246, zoom: 14 },
+            '花蓮': { lat: 23.9800, lng: 121.6085, zoom: 14 },
+            '台中': { lat: 24.1618, lng: 120.6469, zoom: 13 },
+            '釜山': { lat: 35.1618, lng: 129.1628, zoom: 13 },
+            '首爾': { lat: 37.5665, lng: 126.9780, zoom: 12 },
+            '雷克雅維克': { lat: 64.1466, lng: -21.9426, zoom: 13 }
+        };
+
+        const COUNTRY_CENTERS = {
+            '台灣': { lat: 24.55, lng: 121.45, zoom: 8 },
+            '韓國': { lat: 36.35, lng: 128.0, zoom: 7 },
+            '冰島': { lat: 64.1466, lng: -21.9426, zoom: 11 }
+        };
+
+        const DEFAULT_UNLOCKED_REGIONS = [];
+        const DEFAULT_PEELED_POINTS = [];
+        const DEFAULT_PENDING_FOOTPRINTS = [];
+
+        const QUICK_REVIEW_TAGS = [
+            '會再回訪', 'CP值高', '湯頭/調味很棒', '排隊很久',
+            '環境舒適', '分量剛好', '偏貴但好吃', '普通微雷'
+        ];
+
+        const DETECTED_RESTAURANT = {
+            name: '大戶屋',
+            country: '台灣',
+            region: '南港',
+            category: '壽司/日料',
+            recordType: 'visited',
+            visitCount: 1,
+            status: '營業中',
+            hours: '11:00–21:30',
+            price: '$280–420',
+            stars: 4,
+            date: TODAY_STR,
+            mapUrl: '',
+            tags: ['環境舒適', '分量剛好', '會再回訪'],
+            note: '今日撕開足跡偵測停留點'
+        };
+
+        const SIMULATED_MAP_UPDATES = {};
+
+        const DEFAULT_PLACES = [];
+
+        const MOCK_MAP_DIRECTORY = [
+            { name: '大戶屋 南港店', country: '台灣', region: '南港', category: '壽司/日料', status: '營業中', hours: '11:00–21:30', price: '$280–420', source: 'Google Maps' },
+            { name: '一蘭拉麵 台北本店', country: '台灣', region: '南港', category: '拉麵', status: '營業中', hours: '24 小時營業', price: '$298–450', source: 'Google Maps' },
+            { name: '築間幸福鍋物 南港店', country: '台灣', region: '南港', category: '火鍋', status: '營業中', hours: '11:00–02:00', price: '$450–680', source: 'Google Maps' },
+            { name: '屋馬燒肉 崇德店', country: '台灣', region: '台中', category: '燒肉', status: '營業中', hours: '11:00–00:00', price: '$900–1,400', source: 'Google Maps' },
+            { name: '藏壽司 樹林秀泰店', country: '台灣', region: '樹林', category: '壽司/日料', status: '營業中', hours: '11:00–22:00', price: '$240–480', source: 'Google Maps' },
+            { name: '貳樓早午餐 南港店', country: '台灣', region: '南港', category: '早午餐', status: '營業中', hours: '09:00–21:00', price: '$350–550', source: 'Google Maps' },
+            { name: '路易莎咖啡 樹林店', country: '台灣', region: '樹林', category: '咖啡甜點', status: '營業中', hours: '07:00–21:00', price: '$80–180', source: 'Google Maps' },
+            { name: '給力盒子 樹林店', country: '台灣', region: '樹林', category: '健康餐盒', status: '暫停營業', hours: '內部整修中', price: '$130–180', source: 'Google Maps' },
+            { name: '公正包子', country: '台灣', region: '花蓮', category: '當地小吃', status: '營業中', hours: '06:00–21:00', price: '$50–120', source: 'Google Maps' },
+            { name: '釜山豬肉湯飯', country: '韓國', region: '釜山', category: '韓式料理', status: '營業中', hours: '09:00–22:00', price: '₩9,000–13,000', source: 'Naver Map' },
+            { name: '廣安里海景咖啡廳', country: '韓國', region: '釜山', category: '咖啡甜點', status: '營業中', hours: '10:00–21:00', price: '₩6,000–12,000', source: 'Naver Map' },
+            { name: 'Brauð & Co 肉桂捲', country: '冰島', region: '雷克雅維克', category: '咖啡甜點', status: '營業中', hours: '07:30–17:00', price: '$$', source: 'Google Maps' }
+        ];
+
+        const SHORTCUT_ICONS = [
+            { id: 'mogu', label: 'MOGU 夥伴', bgKey: 'cream' },
+            { id: 'map', label: '探索地圖', bgKey: 'blue' },
+            { id: 'ramen', label: '美食貼紙', bgKey: 'pink' },
+            { id: 'stamp', label: '專屬圖章', bgKey: 'lavender' },
+            { id: 'wish', label: '想吃星籤', bgKey: 'wishBg' },
+            { id: 'polaroid', label: '足跡相紙', bgKey: 'sage' }
+        ];
+
+        function getShortcutIconSvg(iconId, size = 36, theme = currentTheme) {
+            const m = THEME_META[theme] || THEME_META.journal;
+            if (iconId === 'mogu') return getMoguMascotSvg(theme, size);
+            if (iconId === 'stamp') return getStampSvg(size, theme);
+            if (iconId === 'ramen') return getCategorySvg('拉麵', theme).replace(/width="24" height="24"/g, `width="${size}" height="${size}"`);
+            if (iconId === 'wish') return getWishlistUnifiedSvg(theme).replace(/width="22" height="22"/g, `width="${size}" height="${size}"`);
+            if (iconId === 'map') {
+                return `
+                    <svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <polygon points="18,4 30,11 30,25 18,32 6,25 6,11" fill="${m.blue}" stroke="${m.ink}" stroke-width="${m.sw}"/>
+                        <path d="M18 10a5.5 5.5 0 0 0-5.5 5.5c0 4.5 5.5 10.5 5.5 10.5s5.5-6 5.5-10.5A5.5 5.5 0 0 0 18 10z" fill="${m.pink}" stroke="${m.ink}" stroke-width="${m.sw}"/>
+                        <circle cx="18" cy="15.5" r="2.2" fill="#FFFFFF" stroke="${m.ink}" stroke-width="1.3"/>
+                    </svg>
+                `;
+            }
+            return `
+                <svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="6" y="5" width="24" height="26" rx="3" fill="#FFFFFF" stroke="${m.ink}" stroke-width="${m.sw}"/>
+                    <rect x="9" y="8" width="18" height="14" rx="1.5" fill="${m.cream}" stroke="${m.ink}" stroke-width="1.3"/>
+                    <circle cx="15" cy="14" r="2.6" fill="${m.pink}"/>
+                    <path d="M10 20l4.5-4 4 3 3-2.5 4.5 3.5" stroke="${m.ink}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            `;
+        }
+
+        let places = (() => {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_PLACES);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch {}
+            return [...DEFAULT_PLACES];
+        })();
+
+        places.forEach(p => { if (!p.category) p.category = '其他'; });
+
+        let unlockedRegions = (() => {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_UNLOCKED);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return new Set(parsed);
+                }
+            } catch {}
+            return new Set(DEFAULT_UNLOCKED_REGIONS);
+        })();
+
+        let peeledPoints = (() => {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_PEELED_PTS);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch {}
+            return [...DEFAULT_PEELED_POINTS];
+        })();
+
+        let pendingFootprints = (() => {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_PENDING);
+                if (raw !== null) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch {}
+            return JSON.parse(JSON.stringify(DEFAULT_PENDING_FOOTPRINTS));
+        })();
+
+        let currentTheme = (() => {
+            try { return localStorage.getItem(STORAGE_KEY_THEME) || 'journal'; } catch { return 'journal'; }
+        })();
+
+        let shortcutConfig = (() => {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_SHORTCUT);
+                if (raw) return JSON.parse(raw);
+            } catch {}
+            return { action: 'add', name: 'MOGU 記美食', iconId: 'mogu' };
+        })();
+
+        let unlockedHexKeys = new Set();
+        let currentCountry = '台灣';
+        let currentRegion = '';
+        let currentCategory = '全部種類';
+        let summaryCountry = '台灣';
+        let listRecordFilter = 'visited';
+        let selectedPlace = null;
+        let selectedFormTags = [];
+        let formLockedVisitedOnly = false;
+        let map = null;
+        let markersLayer = null;
+        let hexAnimating = false;
+        let gaugeLiveBoost = 0;
+
+        // 更新左側 BUMP 風垂直探索拉霸高度（平滑往上升，無文字）
+        function updateExploreGauge(pulse = false, boostOffset = 0) {
+            const fill = document.getElementById('explore-gauge-fill');
+            const knob = document.getElementById('explore-gauge-knob');
+            const shell = document.getElementById('explore-gauge-shell');
+            if (!fill || !knob || !map) return;
+
+            const c = map.getCenter();
+            const e = countryExplore().find(x => c.lat >= x.box[0] && c.lat <= x.box[1] && c.lng >= x.box[2] && c.lng <= x.box[3]);
+            // 將極小的國土百分比轉換為視覺上清楚且會隨撕開持續上升的比例
+            let visualPct = 0;
+            if (e && e.area > 0) {
+                visualPct = Math.min(96, 14 + Math.pow(e.area, 0.42) * 28 + boostOffset);
+            } else if (boostOffset > 0) {
+                visualPct = Math.min(96, 12 + boostOffset);
+            }
+
+            fill.style.height = `${visualPct.toFixed(1)}%`;
+            let label = document.getElementById('explore-gauge-pct');
+            if (!label) {
+                label = document.createElement('div');
+                label.id = 'explore-gauge-pct';
+                label.className = 'sketch-card';
+                label.style.cssText = 'padding:2px 6px;font-size:11px;font-weight:800;white-space:nowrap';
+                document.getElementById('explore-gauge-wrap').appendChild(label);
+            }
+            label.textContent = e ? `${e.pct.toFixed(4)}%` : '—';
+            knob.style.bottom = `${Math.max(4, Math.min(96, visualPct)).toFixed(1)}%`;
+
+            if (pulse && shell) {
+                shell.classList.add('rising');
+                clearTimeout(window._gaugePulseTimer);
+                window._gaugePulseTimer = setTimeout(() => shell.classList.remove('rising'), 360);
+            }
+        }
+
+        function persistState() {
+            try {
+                localStorage.setItem(STORAGE_KEY_PLACES, JSON.stringify(places));
+                localStorage.setItem(STORAGE_KEY_UNLOCKED, JSON.stringify(Array.from(unlockedRegions)));
+                localStorage.setItem(STORAGE_KEY_PEELED_PTS, JSON.stringify(peeledPoints));
+                localStorage.setItem(STORAGE_KEY_PENDING, JSON.stringify(pendingFootprints));
+            } catch {}
+        }
+
+        function setTheme(theme) {
+            currentTheme = theme;
+            document.body.setAttribute('data-theme', theme);
+            try { localStorage.setItem(STORAGE_KEY_THEME, theme); } catch {}
+
+            const m = THEME_META[theme] || THEME_META.journal;
+
+            const logoBox = document.getElementById('mogu-header-logo');
+            if (logoBox) logoBox.innerHTML = getMoguMascotSvg(theme, 32);
+
+            const navMap = document.getElementById('nav-icon-map');
+            const navList = document.getElementById('nav-icon-list');
+            const navSummary = document.getElementById('nav-icon-summary');
+            if (navMap) navMap.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${m.sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" fill="${m.blue}"/><path d="M9 4v14M15 6v14"/></svg>`;
+            if (navList) navList.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${m.sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0z" fill="${m.pink}"/><path d="M7 19h10M9 8c0-1.3 1.2-1.3 1.2-2.6M13.8 8c0-1.3 1.2-1.3 1.2-2.6"/></svg>`;
+            if (navSummary) navSummary.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${m.sw}" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3" fill="${m.cream}"/><path d="M8 15v-3M12 15V9M16 15v-5"/></svg>`;
+
+            const detectIcon = document.getElementById('detect-icon-box');
+            if (detectIcon) detectIcon.innerHTML = getCategorySvg('壽司/日料', theme);
+
+            const wishPrev = document.getElementById('wishlist-locked-preview');
+            if (wishPrev) wishPrev.innerHTML = getWishlistUnifiedSvg(theme);
+
+            const heroStamp = document.getElementById('summary-hero-stamp');
+            if (heroStamp) heroStamp.innerHTML = getStampSvg(56, theme);
+
+            const subTitle = document.getElementById('summary-theme-subtitle');
+            if (subTitle) subTitle.textContent = m.stampSubtitle;
+
+            const bar = document.getElementById('summary-progress-bar');
+            if (bar) {
+                if (theme === 'bump') {
+                    bar.style.background = 'repeating-linear-gradient(-45deg, #FFD23F, #FFD23F 8px, #FF9C86 8px, #FF9C86 16px)';
+                } else if (theme === 'korean') {
+                    bar.style.background = '#3B342F';
+                } else {
+                    bar.style.background = 'repeating-linear-gradient(-45deg, #F7E1E6, #F7E1E6 6px, #E8E2F4 6px, #E8E2F4 12px)';
+                }
+            }
+
+            syncLockedIcon();
+            renderThemeCardsInModal();
+            updateShortcutMiniPreview();
+            if (!document.getElementById('settings-modal').classList.contains('hidden')) {
+                renderShortcutIconGrid();
+                updateShortcutPreview();
+            }
+            if (selectedPlace && !document.getElementById('detail-sheet').classList.contains('closed')) {
+                openSheet(selectedPlace);
+            }
+            renderAll();
+        }
+
+        function openSettingsModal(tab = 'theme') {
+            renderThemeCardsInModal();
+            document.getElementById('shortcut-action-select').value = shortcutConfig.action || 'add';
+            document.getElementById('shortcut-name-input').value = shortcutConfig.name || 'MOGU 記美食';
+            renderShortcutIconGrid();
+            updateShortcutPreview();
+            switchSettingsTab(tab);
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function switchSettingsTab(tab) {
+            const isTheme = tab === 'theme';
+            document.getElementById('settings-pane-theme').classList.toggle('hidden', !isTheme);
+            document.getElementById('settings-pane-shortcut').classList.toggle('hidden', isTheme);
+            document.getElementById('settings-tab-theme').style.background = isTheme ? 'var(--pale-cream)' : 'transparent';
+            document.getElementById('settings-tab-shortcut').style.background = !isTheme ? 'var(--pale-lavender)' : 'transparent';
+        }
+
+        function renderThemeCardsInModal() {
+            const container = document.getElementById('theme-cards-list');
+            if (!container) return;
+            container.innerHTML = Object.entries(THEME_META).map(([key, info]) => {
+                const active = key === currentTheme;
+                return `
+                    <button type="button" onclick="setTheme('${key}')"
+                            class="w-full text-left p-3 rounded-2xl border-[1.8px] flex items-center justify-between gap-3 transition"
+                            style="background: ${active ? info.cream : 'var(--card-bg)'}; border-color: ${active ? info.ink : 'var(--border-sketch)'};">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 bg-white"
+                                 style="border-color: ${info.ink};">
+                                ${getMoguMascotSvg(key, 32)}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[12.5px] font-bold flex items-center gap-1.5">
+                                    <span>${info.name}</span>
+                                    ${active ? '<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-white border" style="border-color: var(--border-sketch);">使用中</span>' : ''}
+                                </div>
+                                <div class="text-[10px] mt-0.5 truncate" style="color: var(--ink-muted);">${info.desc}</div>
+                            </div>
+                        </div>
+                        <div class="shrink-0">${getStampSvg(34, key)}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderShortcutIconGrid() {
+            const grid = document.getElementById('shortcut-icon-grid');
+            if (!grid) return;
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            grid.innerHTML = SHORTCUT_ICONS.map(ic => {
+                const selected = shortcutConfig.iconId === ic.id;
+                const bg = m[ic.bgKey] || m.cream;
+                return `
+                    <button type="button" onclick="selectShortcutIcon('${ic.id}')"
+                            class="p-2 rounded-xl border-[1.6px] flex flex-col items-center gap-1 transition"
+                            style="background: ${selected ? bg : 'var(--card-bg)'}; border-color: ${selected ? m.ink : 'var(--border-sketch)'};">
+                        <div class="w-10 h-10 rounded-xl bg-white/85 border flex items-center justify-center" style="border-color: var(--border-soft);">
+                            ${getShortcutIconSvg(ic.id, 30, currentTheme)}
+                        </div>
+                        <span class="text-[10px] font-bold">${ic.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectShortcutIcon(iconId) {
+            shortcutConfig.iconId = iconId;
+            renderShortcutIconGrid();
+            updateShortcutPreview();
+        }
+
+        function updateShortcutPreview() {
+            const actionEl = document.getElementById('shortcut-action-select');
+            const nameEl = document.getElementById('shortcut-name-input');
+            if (actionEl) shortcutConfig.action = actionEl.value;
+            if (nameEl) shortcutConfig.name = nameEl.value.trim() || 'MOGU';
+
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            const icObj = SHORTCUT_ICONS.find(x => x.id === shortcutConfig.iconId) || SHORTCUT_ICONS[0];
+            const bg = m[icObj.bgKey] || m.cream;
+
+            const prevBox = document.getElementById('shortcut-phone-preview');
+            const prevName = document.getElementById('shortcut-name-preview');
+            if (prevBox) {
+                prevBox.style.background = bg;
+                prevBox.innerHTML = getShortcutIconSvg(icObj.id, 46, currentTheme);
+            }
+            if (prevName) prevName.textContent = shortcutConfig.name;
+            updateShortcutMiniPreview();
+        }
+
+        function updateShortcutMiniPreview() {
+            const mini = document.getElementById('summary-shortcut-mini-icon');
+            if (!mini) return;
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            const icObj = SHORTCUT_ICONS.find(x => x.id === shortcutConfig.iconId) || SHORTCUT_ICONS[0];
+            mini.style.background = m[icObj.bgKey] || m.cream;
+            mini.innerHTML = getShortcutIconSvg(icObj.id, 28, currentTheme);
+        }
+
+        function renderShortcutPngDataUrl(callback) {
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            const icObj = SHORTCUT_ICONS.find(x => x.id === shortcutConfig.iconId) || SHORTCUT_ICONS[0];
+            const bg = m[icObj.bgKey] || m.cream;
+            const svgStr = getShortcutIconSvg(icObj.id, 340, currentTheme);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = m.ink;
+            ctx.lineWidth = 18;
+            ctx.strokeRect(24, 24, 464, 464);
+
+            const img = new Image();
+            const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            img.onload = () => {
+                ctx.drawImage(img, 86, 86, 340, 340);
+                URL.revokeObjectURL(url);
+                callback(canvas.toDataURL('image/png'));
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                callback(canvas.toDataURL('image/png'));
+            };
+            img.src = url;
+        }
+
+        function applyShortcutMetaTags() {
+            return; // 主畫面圖示改用固定的 apple-touch-icon.png
+            try { localStorage.setItem(STORAGE_KEY_SHORTCUT, JSON.stringify(shortcutConfig)); } catch {}
+            const titleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (titleMeta) titleMeta.setAttribute('content', shortcutConfig.name || 'MOGU');
+            renderShortcutPngDataUrl((dataUrl) => {
+                const fav = document.getElementById('dynamic-favicon');
+                const apple = document.getElementById('dynamic-apple-icon');
+                if (fav) fav.href = dataUrl;
+                if (apple) apple.href = dataUrl;
+            });
+        }
+
+        function downloadShortcutIconPng() {
+            updateShortcutPreview();
+            renderShortcutPngDataUrl((dataUrl) => {
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = `mogu-shortcut-${shortcutConfig.iconId}.png`;
+                a.click();
+                showToast('已下載 512×512 手機捷徑圖片！');
+            });
+        }
+
+        function copyTextCompat(text) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch {
+                return false;
+            }
+        }
+
+        function saveAndApplyShortcut() {
+            updateShortcutPreview();
+            applyShortcutMetaTags();
+            const baseUrl = window.location.href.split('?')[0].split('#')[0];
+            const shortcutUrl = `${baseUrl}?shortcut=${encodeURIComponent(shortcutConfig.action)}`;
+            if (copyTextCompat(shortcutUrl)) {
+                showToast(`已套用「${shortcutConfig.name}」並複製捷徑連結！`);
+            } else {
+                showToast(`已套用「${shortcutConfig.name}」圖示與設定！`);
+            }
+        }
+
+        function handleLaunchShortcutAction() {
+            const params = new URLSearchParams(window.location.search);
+            const act = params.get('shortcut');
+            if (!act) return;
+            setTimeout(() => {
+                if (act === 'add') openWishModal();
+                else if (act === 'peel') peelAccumulatedFootprints();
+                else if (act === 'wishlist') {
+                    setListRecordFilter('wishlist');
+                    switchTab('list');
+                } else if (act === 'map') switchTab('map');
+            }, 350);
+        }
+
+        function setListRecordFilter(filter) {
+            listRecordFilter = filter;
+            ['visited', 'wishlist'].forEach(f => {
+                const btn = document.getElementById(`list-tab-${f}`);
+                if (!btn) return;
+                btn.style.background = f === filter ? 'var(--pale-cream)' : 'transparent';
+                btn.style.color = f === filter ? 'var(--ink)' : 'var(--ink-muted)';
+            });
+            const listCatSel = document.getElementById('list-category-select');
+            if (listCatSel) {
+                listCatSel.disabled = false;
+                listCatSel.value = currentCategory;
+                document.getElementById('list-add-wish').classList.toggle('hidden', filter !== 'wishlist');
+            }
+            renderListCards();
+        }
+
+        function onSummaryCountryChange(country) {
+            summaryCountry = country;
+            renderSummary();
+        }
+
+        function incrementVisitById(id, event) {
+            if (event) event.stopPropagation();
+            const p = places.find(x => x.id === id);
+            if (!p) return;
+            p.visitCount = (Number(p.visitCount) || 1) + 1;
+            p.date = TODAY_STR;
+            persistState();
+            renderAll();
+            if (selectedPlace && selectedPlace.id === id) openSheet(p);
+            showToast(`「${p.name}」已累計造訪 ${p.visitCount} 次！`);
+        }
+
+        function incrementSelectedVisit() {
+            if (selectedPlace) incrementVisitById(selectedPlace.id);
+        }
+
+        function getPendingMapUpdates() {
+            const updates = [];
+            places.forEach(p => {
+                if ((p.recordType || 'visited') === 'visited' && !isRegionUnlocked(p.country, p.region)) return;
+                const remote = SIMULATED_MAP_UPDATES[p.id];
+                const changes = [];
+                if (remote) {
+                    if (remote.status && remote.status !== (p.status || '營業中')) {
+                        changes.push({ field: 'status', label: '營業狀態', oldVal: p.status || '營業中', newVal: remote.status });
+                    }
+                    if (remote.hours && remote.hours !== (p.hours || '未填寫')) {
+                        changes.push({ field: 'hours', label: '營業時間', oldVal: p.hours || '未填寫', newVal: remote.hours });
+                    }
+                    if (remote.price && remote.price !== (p.price || '未填寫')) {
+                        changes.push({ field: 'price', label: '價位', oldVal: p.price || '未填寫', newVal: remote.price });
+                    }
+                } else if (p.status === '暫停營業' || p.status === '已歇業') {
+                    changes.push({ field: 'status', label: '營業狀態', oldVal: '異常', newVal: p.status });
+                }
+                if (changes.length) updates.push({ place: p, changes, remote: remote || {} });
+            });
+            return updates;
+        }
+
+        function setDot(on) {
+            document.querySelectorAll('[onclick="runMapInfoSync(true)"]').forEach(b => {
+                b.style.position = 'relative';
+                b.querySelector('.mogu-dot')?.remove();
+                if (on) b.insertAdjacentHTML('beforeend', '<span class="mogu-dot" style="position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#E5484D;border:2px solid #fff"></span>');
+            });
+        }
+
+        function runMapInfoSync(isManual = false) {
+            const updates = getPendingMapUpdates();
+            if (!updates.length) {
+                if (isManual) showToast('同步完成：目前所有已解鎖店家資訊皆為最新！');
+                setDot(false);
+                return;
+            }
+            setDot(!isManual);
+            if (!isManual) return;
+
+            document.getElementById('status-alert-title').textContent = `發現 ${updates.length} 間店家的地圖資訊更新`;
+            document.getElementById('status-alert-list').innerHTML = updates.map(({ place: p, changes }) => {
+                const smart = getSmartMapLink(p);
+                const diffHtml = changes.map(c => `
+                    <div class="flex items-center justify-between gap-2 text-[10.5px] px-2 py-1 rounded-lg border" style="background: var(--paper-bg); border-color: var(--border-soft);">
+                        <span class="font-bold shrink-0">${c.label}</span>
+                        <span class="truncate text-right">
+                            <span class="line-through" style="color: var(--ink-muted);">${c.oldVal}</span>
+                            <span class="mx-1">→</span>
+                            <strong style="color: #8C4752;">${c.newVal}</strong>
+                        </span>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="sketch-card-dashed p-3" style="background: var(--card-bg);">
+                        <div class="flex items-start justify-between gap-2 mb-1.5">
+                            <div class="min-w-0">
+                                <div class="text-[13px] font-bold truncate">${p.name}</div>
+                                <p class="text-[10px]" style="color: var(--ink-muted);">${p.country}・${p.region}${p.category ? ` · ${p.category}` : ''}</p>
+                            </div>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border shrink-0"
+                                  style="background: ${smart.bg}; border-color: ${smart.border};">${p.country === '韓國' ? 'Naver Map' : 'Google Maps'}</span>
+                        </div>
+                        <div class="space-y-1">${diffHtml}</div>
+                        <div class="mt-2.5 grid grid-cols-2 gap-1.5 text-[10.5px]">
+                            <button onclick="applyMapUpdate(${p.id})"
+                                    class="btn-sketch py-1.5 rounded-lg font-bold"
+                                    style="background: var(--pale-sage); border-color: var(--pale-sage-deep);">一鍵套用更新</button>
+                            <a href="${smart.url}" target="_blank" rel="noopener noreferrer"
+                               class="btn-sketch py-1.5 rounded-lg font-bold text-center"
+                               style="background: ${smart.bg}; border-color: ${smart.border};">開啟地圖確認</a>
+                            <button onclick="closeStatusAlertModal(); openEditById(${p.id});"
+                                    class="btn-sketch py-1.5 rounded-lg font-bold"
+                                    style="background: var(--paper-bg);">編輯紀錄</button>
+                            <button onclick="deleteFromStatusAlert(${p.id})"
+                                    class="btn-sketch py-1.5 rounded-lg font-bold"
+                                    style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">直接刪除</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('status-alert-modal').classList.remove('hidden');
+        }
+
+        function applyMapUpdate(id) {
+            const p = places.find(x => x.id === id);
+            const remote = SIMULATED_MAP_UPDATES[id];
+            if (!p || !remote) return;
+            if (remote.status) p.status = remote.status;
+            if (remote.hours) p.hours = remote.hours;
+            if (remote.price) p.price = remote.price;
+            persistState();
+            renderAll();
+            showToast(`已套用「${p.name}」的最新地圖資訊！`);
+            const remaining = getPendingMapUpdates();
+            if (remaining.length) runMapInfoSync(false);
+            else closeStatusAlertModal();
+        }
+
+        function closeStatusAlertModal() {
+            document.getElementById('status-alert-modal').classList.add('hidden');
+        }
+
+        function deleteFromStatusAlert(id) {
+            deleteById(id);
+            const remaining = getPendingMapUpdates();
+            if (remaining.length) runMapInfoSync(false);
+            else closeStatusAlertModal();
+        }
+
+        function regionKey(country, region) {
+            return `${country}・${region}`;
+        }
+
+        function isRegionUnlocked(country, region) {
+            return unlockedRegions.has(regionKey(country, region));
+        }
+
+        function getUnlockedCountries() {
+            return Object.keys(COUNTRY_REGIONS).filter(c =>
+                (COUNTRY_REGIONS[c] || []).some(r => isRegionUnlocked(c, r))
+            );
+        }
+
+        function getStatusClass(status) {
+            if (status === '已歇業') return 'status-closed';
+            if (status === '暫停營業') return 'status-paused';
+            return 'status-open';
+        }
+
+        function getSmartMapLink(place) {
+            const isKorea = place.country === '韓國';
+            const custom = (place.mapUrl || '').trim();
+            if (isKorea) {
+                return {
+                    label: '開啟 Naver Map',
+                    url: custom || `https://map.naver.com/p/search/${encodeURIComponent(place.name)}`,
+                    bg: 'var(--pale-sage)',
+                    border: 'var(--pale-sage-deep)'
+                };
+            }
+            return {
+                label: '開啟 Google Maps',
+                url: custom || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name} ${place.country} ${place.region}`)}`,
+                bg: 'var(--pale-blue)',
+                border: 'var(--pale-blue-deep)'
+            };
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+        }
+
+        function renderStarsText(count) {
+            const n = Number(count) || 4;
+            return '★'.repeat(n) + '☆'.repeat(5 - n);
+        }
+
+        function getDisplayCoords(place, idx) {
+            if (place.lat && place.lng) return [place.lat, place.lng];
+            const base = REGION_CENTERS[place.region] || { lat: 25.0545, lng: 121.6122 };
+            const hash = (place.id % 97) * 0.00018;
+            const angle = ((place.id * 47) % 360) * (Math.PI / 180);
+            const radius = 0.0016 + hash * 0.25;
+            return [base.lat + Math.sin(angle) * radius, base.lng + Math.cos(angle) * radius];
+        }
+
+        function updatePeelButtonState() {
+            const lbl = document.getElementById('peel-btn-label');
+            const btn = document.getElementById('peel-today-btn');
+            if (!lbl || !btn) return;
+            const n = pendingFootprints.length;
+            if (n > 0) {
+                lbl.textContent = n > 1 ? `撕開今日 (${n}日)` : '撕開今日';
+                btn.style.background = 'var(--pale-lavender)';
+                btn.style.opacity = '1';
+            } else {
+                lbl.textContent = '已撕完';
+                btn.style.background = 'var(--paper-bg)';
+                btn.style.opacity = '0.82';
+            }
+        }
+
+        function initDropdowns() {
+            const countryOptions = `<option value="全部國家">全部國家</option>` +
+                Object.keys(COUNTRY_REGIONS).map(c => `<option value="${c}">${c}</option>`).join('');
+            document.getElementById('map-country-select').innerHTML = countryOptions;
+            document.getElementById('list-country-select').innerHTML = countryOptions;
+            document.getElementById('summary-country-select').innerHTML = countryOptions;
+            document.getElementById('summary-country-select').value = summaryCountry;
+
+            const catOptions = `<option value="全部種類">全部種類</option>` +
+                CATEGORY_NAMES.map(c => `<option value="${c}">${c}</option>`).join('');
+            document.getElementById('map-category-select').innerHTML = catOptions;
+            document.getElementById('list-category-select').innerHTML = catOptions;
+
+            document.getElementById('field-category').innerHTML =
+                CATEGORY_NAMES.map(c => `<option value="${c}">${c}</option>`).join('');
+
+            syncFilterDropdowns();
+            syncFormCountriesAndRegions();
+            setListRecordFilter(listRecordFilter);
+            updatePeelButtonState();
+            setTheme(currentTheme);
+            applyShortcutMetaTags();
+        }
+
+        function syncFilterDropdowns() {
+            ['map', 'list'].forEach(prefix => {
+                const cSel = document.getElementById(`${prefix}-country-select`);
+                const rSel = document.getElementById(`${prefix}-region-select`);
+                const catSel = document.getElementById(`${prefix}-category-select`);
+                cSel.value = currentCountry;
+
+                catSel.disabled = false;
+                catSel.value = currentCategory;
+
+                if (currentCountry === '全部國家') {
+                    rSel.innerHTML = `<option value="">全部地區</option>`;
+                    rSel.value = '';
+                    rSel.disabled = true;
+                } else {
+                    const allowed = COUNTRY_REGIONS[currentCountry] || [];
+                    rSel.disabled = false;
+                    rSel.innerHTML = `<option value="">全部${currentCountry}</option>` +
+                        allowed.map(r => {
+                            const locked = !isRegionUnlocked(currentCountry, r);
+                            return `<option value="${r}">${r}${locked ? ' (未解鎖)' : ''}</option>`;
+                        }).join('');
+                    rSel.value = allowed.includes(currentRegion) ? currentRegion : '';
+                }
+            });
+            updateUnlockBanner();
+        }
+
+        function updateUnlockBanner() {
+            const banner = document.getElementById('unlock-region-banner');
+            if (currentCountry !== '全部國家' && currentRegion && !isRegionUnlocked(currentCountry, currentRegion)) {
+                document.getElementById('unlock-region-title').textContent = `「${currentCountry}・${currentRegion}」尚未探索`;
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        function onFilterCountryChange(country) {
+            currentCountry = country;
+            currentRegion = '';
+            syncFilterDropdowns();
+            closeSheet();
+            renderAll();
+            if (country !== '全部國家' && COUNTRY_CENTERS[country] && map) {
+                const c = COUNTRY_CENTERS[country];
+                map.flyTo([c.lat, c.lng], c.zoom, { duration: 0.65 });
+            }
+        }
+
+        function onFilterRegionChange(region) {
+            currentRegion = region;
+            syncFilterDropdowns();
+            closeSheet();
+            renderAll();
+            if (region && REGION_CENTERS[region] && map) {
+                const r = REGION_CENTERS[region];
+                map.flyTo([r.lat, r.lng], r.zoom, { duration: 0.65 });
+            }
+        }
+
+        function onFilterCategoryChange(cat) {
+            currentCategory = cat;
+            syncFilterDropdowns();
+            renderAll();
+        }
+
+        function setFormRecordType(type) {
+            document.getElementById('field-record-type').value = type;
+            const vBtn = document.getElementById('form-type-visited');
+            const wBtn = document.getElementById('form-type-wishlist');
+            if (vBtn && wBtn) {
+                vBtn.style.background = type === 'visited' ? 'var(--pale-pink)' : 'transparent';
+                wBtn.style.background = type === 'wishlist' ? 'var(--wish-bg)' : 'transparent';
+            }
+            const isWish = type === 'wishlist';
+            document.getElementById('field-region-label').textContent = isWish ? '地區（全區可選） *' : '已探索地區 *';
+            document.getElementById('form-food-category-row').classList.remove('hidden');
+            document.getElementById('locked-icon-badge').parentElement.classList.toggle('hidden', isWish);
+            document.getElementById('field-category').parentElement.classList.toggle('col-span-3', isWish);
+            document.getElementById('field-stars-label').textContent = isWish ? '期待程度' : '喜愛程度';
+            document.getElementById('field-date-label').textContent = isWish ? '紀錄日期' : '造訪日期';
+
+            const prevCountry = document.getElementById('field-country').value;
+            const prevRegion = document.getElementById('field-region').value;
+            syncFormCountriesAndRegions(prevCountry, prevRegion);
+        }
+
+        function syncFormCountriesAndRegions(preferredCountry = '', preferredRegion = '') {
+            const recordType = document.getElementById('field-record-type')?.value || 'visited';
+            const cSel = document.getElementById('field-country');
+
+            const allowedCountries = recordType === 'wishlist'
+                ? Object.keys(COUNTRY_REGIONS)
+                : getUnlockedCountries();
+
+            cSel.innerHTML = allowedCountries.map(c => `<option value="${c}">${c}</option>`).join('');
+            if (preferredCountry && allowedCountries.includes(preferredCountry)) {
+                cSel.value = preferredCountry;
+            } else if (allowedCountries.length) {
+                cSel.value = allowedCountries[0];
+            }
+            syncFormRegions(preferredRegion);
+        }
+
+        function syncFormRegions(preferredRegion = '') {
+            const country = document.getElementById('field-country').value;
+            const rSel = document.getElementById('field-region');
+            const recordType = document.getElementById('field-record-type')?.value || 'visited';
+            const allInCountry = COUNTRY_REGIONS[country] || [];
+
+            const allowedRegions = recordType === 'wishlist'
+                ? allInCountry
+                : allInCountry.filter(r => isRegionUnlocked(country, r));
+
+            rSel.innerHTML = allowedRegions.map(r => `<option value="${r}">${r}</option>`).join('');
+
+            if (preferredRegion && allowedRegions.includes(preferredRegion)) {
+                rSel.value = preferredRegion;
+            } else if (allowedRegions.length) {
+                rSel.value = allowedRegions[0];
+            }
+        }
+
+        function onNameSearchInput(query) {
+            const box = document.getElementById('place-search-results');
+            if (!box) return;
+            const q = (query || '').trim().toLowerCase();
+            if (!q) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            const matches = MOCK_MAP_DIRECTORY.filter(item =>
+                `${item.name} ${item.country} ${item.region} ${item.category}`.toLowerCase().includes(q)
+            ).slice(0, 5);
+
+            if (!matches.length) {
+                const selectedCountry = document.getElementById('field-country').value;
+                const mapName = selectedCountry === '韓國' ? 'Naver Map' : 'Google Maps';
+                box.innerHTML = `
+                    <div class="px-3 py-2 text-[10.5px]" style="color: var(--ink-muted);">
+                        找不到模擬資料，儲存後仍會自動以「<strong>${query.trim()}</strong>」連結 ${mapName} 搜尋。
+                    </div>
+                `;
+                box.classList.remove('hidden');
+                return;
+            }
+
+            box.innerHTML = matches.map(m => {
+                const unlocked = isRegionUnlocked(m.country, m.region);
+                const disabledInLockedVisited = formLockedVisitedOnly && !unlocked;
+                const srcColor = m.source === 'Naver Map' ? 'var(--pale-sage)' : 'var(--pale-blue)';
+                const srcBorder = m.source === 'Naver Map' ? 'var(--pale-sage-deep)' : 'var(--pale-blue-deep)';
+                return `
+                    <button type="button" ${disabledInLockedVisited ? 'disabled' : `onclick="selectSearchResult(${MOCK_MAP_DIRECTORY.indexOf(m)})"`}
+                            class="w-full text-left px-3 py-2 border-b last:border-b-0 hover:bg-[#FAF8F5] transition flex items-start justify-between gap-2 ${disabledInLockedVisited ? 'opacity-45 cursor-not-allowed' : ''}"
+                            style="border-color: var(--border-soft);">
+                        <div class="min-w-0">
+                            <div class="text-[11.5px] font-bold truncate">${m.name}</div>
+                            <div class="text-[9.5px] mt-0.5" style="color: var(--ink-muted);">
+                                ${m.country}・${m.region} · ${m.price}
+                                ${!unlocked ? '<span style="color:#8C4752;">（尚未探索）</span>' : ''}
+                            </div>
+                        </div>
+                        <span class="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded border"
+                              style="background: ${srcColor}; border-color: ${srcBorder};">${m.source}</span>
+                    </button>
+                `;
+            }).join('');
+            box.classList.remove('hidden');
+        }
+
+        function selectSearchResult(idx) {
+            const m = MOCK_MAP_DIRECTORY[idx];
+            if (!m) return;
+            document.getElementById('field-name').value = m.name;
+            const unlocked = isRegionUnlocked(m.country, m.region);
+            if (!unlocked && !formLockedVisitedOnly) {
+                setFormRecordType('wishlist');
+            }
+            syncFormCountriesAndRegions(m.country, m.region);
+            document.getElementById('field-category').value = m.category;
+            syncLockedIcon();
+            document.getElementById('field-status').value = m.status || '營業中';
+            document.getElementById('field-hours').value = m.hours || '';
+            document.getElementById('field-price').value = m.price || '';
+            document.getElementById('field-map-url').value = '';
+            document.getElementById('place-search-results').classList.add('hidden');
+            updateAutoFilledPreview(m.status, m.hours, m.price, m.source);
+            if (!unlocked && !formLockedVisitedOnly) {
+                showToast(`「${m.country}・${m.region}」尚未探索，已自動切換為「想吃」`);
+            } else {
+                showToast(`已自動帶入「${m.name}」的地圖資訊`);
+            }
+        }
+
+        function updateAutoFilledPreview(status, hours, price, sourceLabel) {
+            const el = document.getElementById('auto-filled-preview');
+            if (!el) return;
+            if (!hours && !price) {
+                el.classList.add('hidden');
+                el.innerHTML = '';
+                return;
+            }
+            const stClass = getStatusClass(status || '營業中');
+            el.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold">已自動帶入地圖資訊${sourceLabel ? ` (${sourceLabel})` : ''}</span>
+                    <span class="status-badge ${stClass}">${status || '營業中'}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5" style="color: var(--ink-muted);">
+                    ${hours ? `<span class="inline-flex items-center gap-1">${getClockIconSvg()}<span>${hours}</span></span>` : ''}
+                    ${price ? `<span class="inline-flex items-center gap-1">${getPriceIconSvg()}<span>${price}</span></span>` : ''}
+                </div>
+            `;
+            el.classList.remove('hidden');
+        }
+
+        function syncLockedIcon() {
+            const cat = document.getElementById('field-category').value || '燒肉';
+            const cfg = getCategoryColors(cat);
+            const badge = document.getElementById('locked-icon-badge');
+            if (!badge) return;
+            badge.style.background = cfg.bg;
+            badge.style.borderColor = cfg.border;
+            badge.innerHTML = getCategorySvg(cat);
+        }
+
+        // 仿 BUMP 的簡潔底圖：只留海陸、綠地、主要道路、縣市界與地名（OpenFreeMap，免金鑰）
+        function cleanStyle() {
+            const layer = (id, type, src, paint, extra = {}) => ({ id, type, source: 'omt', 'source-layer': src, paint, ...extra });
+            const label = (cls, min, px, color) => ({ id: 'place-' + cls, type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: min,
+                filter: ['==', ['get', 'class'], cls],
+                layout: { 'text-field': ['coalesce', ['get', 'name:zh-Hant'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': px },
+                paint: { 'text-color': color, 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.4 } });
+            return { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+                sources: { omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+                layers: [
+                    { id: 'bg', type: 'background', paint: { 'background-color': '#E4EEE4' } },
+                    layer('wood', 'fill', 'landcover', { 'fill-color': '#D3E6D5' }, { filter: ['==', ['get', 'class'], 'wood'] }),
+                    layer('water', 'fill', 'water', { 'fill-color': '#B3D8F8' }),
+                    layer('road', 'line', 'transportation', { 'line-color': '#FFFFFF', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 16, 5] },
+                        { minzoom: 8, filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false] }),
+                    layer('border', 'line', 'boundary', { 'line-color': '#C9B8CC', 'line-width': 0.8, 'line-dasharray': [3, 2] },
+                        { filter: ['all', ['<=', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]] }),
+                    label('country', 2, 14, '#666A73'), label('city', 6, 14, '#555A63'), label('town', 9, 12, '#6B7078'),
+                    label('suburb', 12, 11, '#7C818A'), label('village', 12, 11, '#7C818A')
+                ] };
+        }
+
+        function addBaseMap() {
+            const fallback = () => {
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; OpenStreetMap', maxZoom: 19 }).addTo(map);
+            };
+            try {
+                const base = L.maplibreGL({ style: cleanStyle(), attribution: 'OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap' }).addTo(map);
+                const gl = base.getMaplibreMap();
+                const timer = setTimeout(() => { map.removeLayer(base); fallback(); }, 10000);
+                gl.once('load', () => clearTimeout(timer));
+            } catch (e) { fallback(); }
+        }
+
+        function initMap() {
+            initDropdowns();
+
+            map = L.map('map', {
+                center: [25.0545, 121.6122],
+                zoom: 14,
+                zoomControl: false
+            });
+
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+            addBaseMap();
+
+            markersLayer = L.layerGroup().addTo(map);
+
+            map.on('moveend zoomend', () => {
+                if (!hexAnimating) {
+                    renderHexFogOverlay();
+                    updateExploreGauge(false, 0);
+                }
+            });
+            map.on('click', () => closeSheet());
+
+            switchTab('map');
+            renderAll();
+            renderHexFogOverlay();
+
+            // 進場後讓探索拉霸從底部緩緩往上升
+            setTimeout(() => updateExploreGauge(true, 0), 420);
+            setTimeout(() => runMapInfoSync(false), 650);
+            handleLaunchShortcutAction();
+        }
+
+        function hexPoints(cx, cy, r) {
+            const pts = [];
+            for (let i = 0; i < 6; i++) {
+                const angle = (Math.PI / 180) * (60 * i - 30);
+                pts.push(`${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`);
+            }
+            return pts.join(' ');
+        }
+
+        function renderHexFogOverlay() {
+            const svg = document.getElementById('hex-overlay-svg');
+            if (!svg || !map) return;
+            // 足跡固定記在第 15 級的地理格子上，任何縮放都是同一塊地方
+            const size = map.getSize(), z = map.getZoom(), k = Math.pow(2, z - 15);
+            const R = 34, W = Math.sqrt(3) * R, V = 1.5 * R;
+            const origin = map.project(map.containerPointToLatLng([0, 0]), z);
+            const off = row => (Math.abs(row) % 2) * W / 2;
+            const cellsOf = points => new Set(points.map(p => {
+                const q = map.project(p, 15), base = Math.floor(q.y / V);
+                return [base, base + 1].map(row => {
+                    const col = Math.round((q.x - off(row)) / W);
+                    return [Math.hypot(col * W + off(row) - q.x, row * V - q.y), row + '_' + col];
+                }).sort((x, y) => x[0] - y[0])[0][1];
+            }));
+            const center = (row, col) => [(col * W + off(row)) * k - origin.x, row * V * k - origin.y];
+            const open = cellsOf(densify(peeledPoints)), waiting = cellsOf(pendingFootprints.flatMap(d => densify(d.points)));
+            const ns = 'http://www.w3.org/2000/svg';
+            const make = (tag, attrs, parent) => { const e = document.createElementNS(ns, tag); Object.entries(attrs).forEach(([n, v]) => e.setAttribute(n, v)); parent.appendChild(e); return e; };
+
+            svg.setAttribute('viewBox', `0 0 ${size.x} ${size.y}`);
+            svg.innerHTML = '';
+
+            if (z >= 14) {
+                const tones = ['tone-a', 'tone-b', 'tone-c'];
+                for (let row = Math.floor(origin.y / k / V) - 1; row * V * k < origin.y + size.y + R * k; row++) {
+                    for (let col = Math.floor(origin.x / k / W) - 1; col * W * k < origin.x + size.x + W * k; col++) {
+                        const key = row + '_' + col;
+                        if (open.has(key)) continue;   // 撕過的不畫，直接露出地圖
+                        const [cx, cy] = center(row, col), fresh = waiting.has(key);
+                        const poly = make('polygon', { points: hexPoints(cx, cy, R * k - 0.8), class: `hex-tile ${tones[Math.abs(row * 3 + col) % 3]} ${fresh ? 'fresh' : ''}` }, svg);
+                        Object.assign(poly.dataset, { key, pending: fresh ? '1' : '0', cx, cy });
+                    }
+                }
+            } else {
+                // 拉遠時格子太多，改用一整層迷霧，在走過的位置挖洞
+                const defs = make('defs', {}, svg);
+                const mask = make('mask', { id: 'fog-mask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: size.x, height: size.y }, defs);
+                make('rect', { width: size.x, height: size.y, fill: '#fff' }, mask);
+                open.forEach(key => {
+                    const [row, col] = key.split('_').map(Number), [cx, cy] = center(row, col);
+                    if (cx > -20 && cy > -20 && cx < size.x + 20 && cy < size.y + 20) make('polygon', { points: hexPoints(cx, cy, Math.max(3, R * k)), fill: '#000' }, mask);
+                });
+                make('rect', { width: size.x, height: size.y, mask: 'url(#fog-mask)', style: 'fill: var(--hex-a)' }, svg);
+            }
+            updatePeelHint();
+        }
+
+        function updatePeelHint() {
+            let pill = document.getElementById('peel-hint');
+            if (!pill) {
+                pill = document.createElement('button');
+                pill.id = 'peel-hint';
+                pill.className = 'sketch-card';
+                pill.style.cssText = 'position:absolute;z-index:520;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:8px 14px;font-size:12px;font-weight:800';
+                document.getElementById('view-map').appendChild(pill);
+                pill.onclick = () => peelAccumulatedFootprints();
+            }
+            pill.textContent = pendingFootprints.length ? `✦ ${pendingFootprints.length} 天新足跡可以撕開，點我` : '目前沒有新足跡';
+        }
+
+        // 拖曳時逐格重繪，讓六邊形跟著地圖走
+        window.addEventListener('load', () => setTimeout(() => {
+            if (!map) return;
+            let queued = false;
+            map.on('move', () => {
+                if (queued || hexAnimating) return;
+                queued = true;
+                requestAnimationFrame(() => { queued = false; renderHexFogOverlay(); });
+            });
+            const svg = () => document.getElementById('hex-overlay-svg');
+            map.on('zoomstart', () => { if (!hexAnimating) svg().style.visibility = 'hidden'; });
+            map.on('zoomend', () => { svg().style.visibility = ''; });
+        }, 100));
+
+        // 美化版撕開粒子特效：柔光雙層擴散環 + 中心閃光 + 四角星芒與碎花紙屑
+        function spawnHexBurst(cx, cy) {
+            const svg = document.getElementById('hex-overlay-svg');
+            if (!svg) return;
+            const ns = 'http://www.w3.org/2000/svg';
+
+            const ring = document.createElementNS(ns, 'circle');
+            ring.setAttribute('cx', cx);
+            ring.setAttribute('cy', cy);
+            ring.setAttribute('r', '20');
+            ring.setAttribute('class', 'hex-ripple');
+            svg.appendChild(ring);
+            setTimeout(() => ring.remove(), 620);
+
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            const colors = [m.cream, m.pink, m.blue, m.lavender];
+            for (let i = 0; i < 4; i++) {
+                const angle = (Math.PI * 2 * i) / 4 + Math.random() * 0.6;
+                const dist = 20 + Math.random() * 18;
+                const dot = document.createElementNS(ns, 'circle');
+                dot.setAttribute('cx', cx);
+                dot.setAttribute('cy', cy);
+                dot.setAttribute('r', (2.6 + Math.random() * 1.8).toFixed(1));
+                dot.setAttribute('fill', colors[i % colors.length]);
+                dot.setAttribute('stroke', '#FFFFFF');
+                dot.setAttribute('stroke-width', '0.8');
+                dot.setAttribute('class', 'sparkle-particle');
+                dot.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+                dot.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+                svg.appendChild(dot);
+                setTimeout(() => dot.remove(), 680);
+            }
+        }
+
+        async function peelAccumulatedFootprints() {
+            if (hexAnimating) return;
+            if (!pendingFootprints.length) return showToast('目前累積的足跡都已經撕開囉！');
+            const wait = ms => new Promise(r => setTimeout(r, ms));
+            switchTab('map');
+            document.getElementById('detect-banner').classList.add('closed');
+            hexAnimating = true;
+            gaugeLiveBoost = 0;
+            const days = [...pendingFootprints];
+            for (const day of days) {
+                const bounds = L.latLngBounds(day.points);
+                map.flyTo(bounds.getCenter(), Math.max(14, Math.min(15, map.getBoundsZoom(bounds, false, L.point(90, 90)))), { duration: 0.6 });
+                await wait(850);
+                renderHexFogOverlay();
+                const tiles = Array.from(document.querySelectorAll('.hex-tile[data-pending="1"]')).sort((a, b) => Number(b.dataset.cx) - Number(a.dataset.cx));
+                for (const el of tiles) {
+                    el.classList.add('peeling');
+                    spawnHexBurst(+el.dataset.cx, +el.dataset.cy);
+                    gaugeLiveBoost += 2.2;
+                    updateExploreGauge(true, gaugeLiveBoost);
+                    setTimeout(() => { el.remove(); }, 620);
+                    await wait(95);
+                }
+                await wait(780);
+                peeledPoints.push(...densify(day.points));
+                if (day.regionKey) unlockedRegions.add(day.regionKey);
+                pendingFootprints = pendingFootprints.filter(d => d !== day);
+                persistState();
+                gaugeLiveBoost = 0;
+                updateExploreGauge(true, 0);
+            }
+            hexAnimating = false;
+            updatePeelButtonState();
+            renderHexFogOverlay();
+            syncFilterDropdowns();
+            renderAll();
+            updateExploreGauge(true, 0);
+            showToast(`已撕開 ${days.length} 天的累積足跡！`);
+            
+            setTimeout(() => runMapInfoSync(false), 600);
+        }
+
+        // 兩點相距 1 公里內，補上中間的點，讓格子連續
+        function densify(points) {
+            const out = [];
+            points.forEach((p, i) => {
+                const q = points[i + 1], d = q ? L.latLng(p).distanceTo(q) : Infinity, n = d < 1000 ? Math.ceil(d / 60) || 1 : 1;
+                for (let t = 0; t < n; t++) out.push(n > 1 || d < 1000 ? [p[0] + ((q || p)[0] - p[0]) * t / n, p[1] + ((q || p)[1] - p[1]) * t / n] : p);
+            });
+            return out;
+        }
+
+        function simulateNextDayFootprint() {
+            const candidates = [
+                { dayLabel: '隔日足跡', regionKey: '台灣・花蓮', points: [[23.9800, 121.6085], [23.9782, 121.6050]] },
+                { dayLabel: '隔日足跡', regionKey: '台灣・台中', points: [[24.1618, 120.6469], [24.1592, 120.6440]] }
+            ];
+            const next = candidates.find(c => !unlockedRegions.has(c.regionKey) && !pendingFootprints.some(p => p.regionKey === c.regionKey));
+            if (!next) {
+                showToast('示範地區皆已累積或解鎖！');
+                return;
+            }
+            pendingFootprints.push(next);
+            persistState();
+            updatePeelButtonState();
+            renderHexFogOverlay();
+            showToast(`已累積「${next.regionKey}」新足跡，可點右上角一次撕開！`);
+        }
+
+        function openWishModal() {
+            openAddModal();
+            setFormRecordType('wishlist');
+            document.getElementById('form-record-type-switch').classList.add('hidden');
+        }
+
+        function acceptDetectedPlace() {
+            dismissDetectedPlace();
+            let p = places.find(x => x.name === DETECTED_RESTAURANT.name && (x.recordType || 'visited') === 'visited');
+            if (p) { p.visitCount = (Number(p.visitCount) || 1) + 1; p.date = TODAY_STR; }
+            else { p = { ...DETECTED_RESTAURANT, id: Date.now(), mapUrl: '' }; places.unshift(p); }
+            persistState();
+            renderAll();
+            showToast(p.visitCount >= 2 ? `「${p.name}」第 ${p.visitCount} 次造訪` : `已記下「${p.name}」，第 2 次造訪時圖釘會長出來`);
+        }
+
+        function changeDetectedPlace() {
+            dismissDetectedPlace();
+            openAddModal();
+            formLockedVisitedOnly = true;
+            document.getElementById('form-record-type-switch').classList.add('hidden');
+            document.getElementById('modal-title').textContent = '修改今日停留店家';
+            setFormRecordType('visited');
+            syncFormCountriesAndRegions(DETECTED_RESTAURANT.country, DETECTED_RESTAURANT.region);
+            document.getElementById('field-name').value = '';
+            document.getElementById('field-date').value = TODAY_STR;
+            setTimeout(() => document.getElementById('field-name')?.focus(), 100);
+        }
+
+        function dismissDetectedPlace() {
+            document.getElementById('detect-banner').classList.add('closed');
+        }
+
+        function getFilteredPlaces(applySearch = false, context = 'map') {
+            const q = applySearch ? (document.getElementById('search-input')?.value || '').trim().toLowerCase() : '';
+            return places.filter(p => {
+                const rType = p.recordType || 'visited';
+                const unlocked = isRegionUnlocked(p.country, p.region);
+
+                if (rType === 'visited' && !unlocked) return false;
+                if (context === 'list' && rType !== listRecordFilter) return false;
+
+                const matchCountry = currentCountry === '全部國家' || p.country === currentCountry;
+                const matchRegion = !currentRegion || p.region === currentRegion;
+                const matchCat = currentCategory === '全部種類' || p.category === currentCategory;
+                const matchSearch = !q || `${p.name} ${p.country} ${p.region} ${p.category || ''} ${p.status || '營業中'} ${(p.tags || []).join(' ')} ${p.note}`.toLowerCase().includes(q);
+                return matchCountry && matchRegion && matchCat && matchSearch;
+            });
+        }
+
+        function renderAll() {
+            if (markersLayer) renderMapMarkers(getFilteredPlaces(false, 'map'));
+            renderListCards();
+            renderSummary();
+        }
+
+        function renderMapMarkers(list) {
+            markersLayer.clearLayers();
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            list.filter(p => p.recordType === 'wishlist' || Number(p.visitCount) >= 2 || (selectedPlace && selectedPlace.id === p.id)).forEach((p, idx) => {
+                const isWish = (p.recordType || 'visited') === 'wishlist';
+                const isActive = selectedPlace && selectedPlace.id === p.id;
+                const isWarn = p.status === '暫停營業' || p.status === '已歇業';
+                const [lat, lng] = getDisplayCoords(p, idx);
+
+                let html = '';
+                if (isWish) {
+                    html = `
+                        <div class="sticker-pin wishlist-pin ${isActive ? 'active' : ''}" style="background: ${m.wishBg};">
+                            <div class="flex items-center justify-center">${getWishlistUnifiedSvg(currentTheme)}</div>
+                        </div>
+                    `;
+                } else {
+                    const cfg = getCategoryColors(p.category, currentTheme);
+                    const badgeText = isWarn ? '!' : '★' + p.stars;
+                    html = `
+                        <div class="sticker-pin ${isActive ? 'active' : ''} ${isWarn ? 'status-warn' : ''}" style="background: ${cfg.bg}; --pin-border: ${cfg.border};">
+                            <div class="flex items-center justify-center">${getCategorySvg(p.category, currentTheme)}</div>
+                            <span class="sticker-pin-badge">${badgeText}</span>
+                        </div>
+                    `;
+                }
+
+                const icon = L.divIcon({
+                    className: 'sticker-pin-wrap',
+                    html,
+                    iconSize: isWish ? [38, 38] : [44, 44],
+                    iconAnchor: isWish ? [19, 42] : [22, 48]
+                });
+                const marker = L.marker([lat, lng], { icon }).addTo(markersLayer);
+                marker.on('click', (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    openSheet(p);
+                    map.panTo([lat - 0.001, lng], { animate: true });
+                });
+            });
+        }
+
+        function renderListCards() {
+            const list = getFilteredPlaces(true, 'list');
+            const container = document.getElementById('list-cards');
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            if (!list.length) {
+                container.innerHTML = `<div class="sketch-card-dashed p-8 text-center text-xs" style="color: var(--ink-muted);">目前條件下沒有貼紙紀錄</div>`;
+                return;
+            }
+            container.innerHTML = list.map((p, idx) => {
+                const isWish = (p.recordType || 'visited') === 'wishlist';
+                const cfg = isWish
+                    ? { bg: m.wishBg, border: m.wishBorder }
+                    : getCategoryColors(p.category, currentTheme);
+                const iconHtml = isWish
+                    ? getWishlistUnifiedSvg(currentTheme)
+                    : getCategorySvg(p.category, currentTheme);
+                const smart = getSmartMapLink(p);
+                const st = p.status || '營業中';
+                const stClass = getStatusClass(st);
+                const visits = Number(p.visitCount) || 1;
+                const tagsHtml = (p.tags || []).map(t => `<span class="text-[10px] px-2 py-0.5 rounded-full border" style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">${t}</span>`).join('');
+                const metaHtml = (p.hours || p.price) ? `
+                    <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px]" style="color: var(--ink-muted);">
+                        ${p.hours ? `<span class="inline-flex items-center gap-1">${getClockIconSvg()}<span>${p.hours}</span></span>` : ''}
+                        ${p.price ? `<span class="inline-flex items-center gap-1">${getPriceIconSvg()}<span>${p.price}</span></span>` : ''}
+                    </div>
+                ` : '';
+
+                const badgesHtml = isWish
+                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md border" style="background: var(--wish-bg); border-color: var(--wish-border);">${p.category || '其他'}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-md border" style="background: var(--pale-blue); border-color: var(--pale-blue-deep);">${p.country}・${p.region}</span>
+                       <span class="status-badge ${stClass}">${st}</span>`
+                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md border" style="background: ${cfg.bg}; border-color: ${cfg.border};">${p.category}</span>
+                       <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border" style="background: var(--pale-blue); border-color: var(--pale-blue-deep);">${p.country}・${p.region}</span>
+                       <span class="status-badge ${stClass}">${st}</span>`;
+
+                return `
+                    <div class="${isWish ? 'sketch-card-dashed' : 'sketch-card'} p-3.5">
+                        <div class="washi-tape ${idx % 2 ? 'tilt-right' : ''}" style="background: ${cfg.bg}; width: 52px; height: 12px; top: -6px;"></div>
+                        <div class="flex items-start gap-2.5">
+                            <div onclick="jumpToPlace(${p.id})" class="w-11 h-11 rounded-xl border-[1.6px] ${isWish ? 'border-dashed' : ''} flex items-center justify-center shrink-0 cursor-pointer"
+                                 style="background: ${cfg.bg}; border-color: ${cfg.border};">${iconHtml}</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-1 flex-wrap">${badgesHtml}</div>
+                                <h3 onclick="jumpToPlace(${p.id})" class="text-[14px] font-bold mt-1 truncate cursor-pointer">${p.name}</h3>
+                                <div class="flex items-center justify-between text-[10.5px] mt-0.5 gap-2">
+                                    <span class="font-bold tracking-wider" style="color: #C99A4E;">${renderStarsText(p.stars)}</span>
+                                    <div class="flex items-center gap-1.5">
+                                        ${!isWish ? `
+                                            <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                                                  style="background: var(--pale-cream); border-color: var(--pale-cream-deep);">
+                                                <span>已訪 ${visits} 次</span>
+                                            </span>
+                                        ` : ''}
+                                        <span style="color: var(--ink-muted);">${p.date || ''}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        ${metaHtml}
+                        ${tagsHtml ? `<div class="mt-2 flex flex-wrap gap-1">${tagsHtml}</div>` : ''}
+                        ${p.note ? `<p class="mt-1.5 text-[11px] px-2.5 py-1 rounded-lg border border-dashed" style="background: var(--paper-bg); border-color: var(--border-sketch);">${p.note}</p>` : ''}
+                        <div class="mt-2.5 flex items-center gap-1.5">
+                            <a href="${smart.url}" target="_blank" rel="noopener noreferrer" class="btn-sketch flex-1 py-1.5 rounded-lg text-center text-[11px] font-bold"
+                               style="background: ${smart.bg}; border-color: ${smart.border};">${smart.label}</a>
+                            <button onclick="openEditById(${p.id})" class="btn-sketch px-2.5 py-1.5 rounded-lg text-[11px] font-bold"
+                                    style="background: var(--paper-bg);">編輯</button>
+                            <button onclick="deleteById(${p.id})" class="btn-sketch px-2.5 py-1.5 rounded-lg text-[11px] font-bold"
+                                    style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">刪除</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function countryExplore() {
+            const list = [
+                { name: '台灣', km: 36197, box: [21.8, 25.4, 119.3, 122.1] },
+                { name: '韓國', km: 100400, box: [33, 38.7, 125, 129.7] },
+                { name: '冰島', km: 103000, box: [63.2, 66.6, -24.6, -13.4] }
+            ];
+            const cells = new Set();
+            peeledPoints.forEach((p, i) => {
+                const q = peeledPoints[i + 1], n = q && L.latLng(p).distanceTo(q) < 1000 ? Math.ceil(L.latLng(p).distanceTo(q) / 100) : 1;
+                for (let t = 0; t < n; t++) { const k = t / n, a = q ? p[0] + (q[0] - p[0]) * k : p[0], b = q ? p[1] + (q[1] - p[1]) * k : p[1]; cells.add(Math.round(a / 0.00135) + '_' + Math.round(b / 0.0015)); }
+            });
+            const at = [...cells].map(k => k.split('_').map(Number)).map(([a, b]) => [a * 0.00135, b * 0.0015]);
+            return list.map(c => { const area = at.filter(([a, b]) => a >= c.box[0] && a <= c.box[1] && b >= c.box[2] && b <= c.box[3]).length * 0.0225; return { ...c, area, pct: area / c.km * 100 }; });
+        }
+
+        function renderSummary() {
+            const targetCountries = summaryCountry === '全部國家'
+                ? Object.keys(COUNTRY_REGIONS)
+                : [summaryCountry];
+
+            const scopedUnlocked = Array.from(unlockedRegions).filter(k => targetCountries.includes(k.split('・')[0]));
+            const unlockedCount = scopedUnlocked.length;
+            const unlockedCountries = new Set(Array.from(unlockedRegions).map(k => k.split('・')[0]));
+            const unlockedVisitedPlaces = places.filter(p => (p.recordType || 'visited') === 'visited' && isRegionUnlocked(p.country, p.region) && targetCountries.includes(p.country));
+            const totalVisits = unlockedVisitedPlaces.reduce((s, p) => s + (Number(p.visitCount) || 1), 0);
+
+            document.getElementById('summary-progress-label').textContent = summaryCountry === '全部國家' ? '迷霧解鎖進度（全球）' : `迷霧解鎖進度（${summaryCountry}）`;
+            const all = countryExplore();
+            const scope = summaryCountry === '全部國家' ? all.filter(x => x.area > 0) : all.filter(x => x.name === summaryCountry);
+            const area = scope.reduce((n, x) => n + x.area, 0), km = scope.reduce((n, x) => n + x.km, 0), explored = km ? area / km * 100 : 0;
+            document.getElementById('summary-pct-badge').textContent = `${explored.toFixed(4)}%`;
+            document.getElementById('summary-region-ratio').textContent = `已走過 ${area.toFixed(2)} km²`;
+            document.getElementById('summary-progress-bar').style.width = `${Math.min(100, Math.max(2, explored))}%`;
+
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            document.getElementById('summary-kpis').innerHTML = `
+                <div class="sketch-card-dashed p-3 text-center" style="background: ${m.blue}; border-color: ${m.blueDeep};">
+                    <div class="text-xl font-black">${unlockedCountries.size}</div>
+                    <div class="text-[10.5px] font-bold">已探索國家</div>
+                </div>
+                <div class="sketch-card-dashed p-3 text-center" style="background: ${m.lavender}; border-color: ${m.lavenderDeep};">
+                    <div class="text-xl font-black">${unlockedCount}</div>
+                    <div class="text-[10.5px] font-bold">已解鎖地區</div>
+                </div>
+                <div class="sketch-card-dashed p-3 text-center" style="background: ${m.pink}; border-color: ${m.pinkDeep};">
+                    <div class="text-xl font-black">${unlockedVisitedPlaces.length}</div>
+                    <div class="text-[10.5px] font-bold">已訪店鋪數</div>
+                </div>
+                <div class="sketch-card-dashed p-3 text-center" style="background: ${m.cream}; border-color: ${m.creamDeep};">
+                    <div class="text-xl font-black">${totalVisits}</div>
+                    <div class="text-[10.5px] font-bold">總造訪次數</div>
+                </div>
+            `;
+
+            const regionBlocks = targetCountries.map(country => {
+                const unlockedList = (COUNTRY_REGIONS[country] || []).filter(r => isRegionUnlocked(country, r));
+                if (!unlockedList.length) return '';
+                const mapTag = country === '韓國' ? 'Naver Map' : 'Google Maps';
+
+                const rows = unlockedList.map(r => {
+                    const regionPlaces = places.filter(p => (p.recordType || 'visited') === 'visited' && p.country === country && p.region === r);
+                    const regionVisits = regionPlaces.reduce((s, p) => s + (Number(p.visitCount) || 1), 0);
+
+                    const placeSubRows = regionPlaces.length
+                        ? regionPlaces.map(p => {
+                            const cfg = getCategoryColors(p.category, currentTheme);
+                            const v = Number(p.visitCount) || 1;
+                            return `
+                                <div class="flex items-center justify-between gap-2 pl-2 pr-1.5 py-1 rounded-lg border bg-[#FAF8F5]/75" style="border-color: var(--border-soft);">
+                                    <button type="button" onclick="jumpToPlace(${p.id})" class="flex items-center gap-1.5 min-w-0 text-left">
+                                        <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0" style="background: ${cfg.bg}; border-color: ${cfg.border};">
+                                            <span class="scale-[0.65] flex items-center justify-center">${getCategorySvg(p.category, currentTheme)}</span>
+                                        </span>
+                                        <span class="text-[11px] font-bold truncate">${p.name}</span>
+                                    </button>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full border"
+                                              style="background: var(--pale-cream); border-color: var(--pale-cream-deep);">造訪 ${v} 次</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')
+                        : `<div class="text-[10px] pl-2 py-0.5" style="color: var(--ink-muted);">此區已解鎖，尚未貼上美食貼紙</div>`;
+
+                    return `
+                        <div class="px-2.5 py-2 rounded-xl border bg-white space-y-1.5" style="border-color: var(--border-soft);">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="mini-personal-stamp">${getStampSvg(28, currentTheme)}</span>
+                                    <span class="text-xs font-bold">${r}</span>
+                                    <span class="text-[10px]" style="color: var(--ink-muted);">(${regionPlaces.length} 店 · ${regionVisits} 次)</span>
+                                </div>
+                                <button onclick="jumpToRegion('${country}','${r}')" class="btn-sketch px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0"
+                                        style="background: var(--pale-cream); border-color: var(--pale-cream-deep);">看地圖</button>
+                            </div>
+                            <div class="space-y-1 pt-1 border-t border-dashed" style="border-color: var(--border-soft);">
+                                ${placeSubRows}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="p-2.5 rounded-xl border-[1.4px] border-dashed" style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-bold">${country}</span>
+                            <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full border" style="background: ${country === '韓國' ? 'var(--pale-sage)' : 'var(--pale-blue)'}; border-color: ${country === '韓國' ? 'var(--pale-sage-deep)' : 'var(--pale-blue-deep)'};">${mapTag}</span>
+                        </div>
+                        <div class="space-y-2">${rows}</div>
+                    </div>
+                `;
+            }).filter(Boolean).join('');
+
+            document.getElementById('summary-regions').innerHTML = regionBlocks || `
+                <div class="p-5 text-center text-xs rounded-xl border border-dashed" style="color: var(--ink-muted); border-color: var(--border-sketch);">
+                    此國家目前還沒有已解鎖的地區圖章
+                </div>
+            `;
+
+            paginateStamps();
+
+            document.getElementById('summary-categories').innerHTML = CATEGORY_NAMES.map(cat => {
+                const cnt = unlockedVisitedPlaces.filter(p => p.category === cat).length;
+                const cfg = getCategoryColors(cat, currentTheme);
+                const barPct = unlockedVisitedPlaces.length ? Math.round((cnt / unlockedVisitedPlaces.length) * 100) : 0;
+                return `
+                    <div class="flex items-center gap-2 text-xs">
+                        <div class="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0" style="background: ${cfg.bg}; border-color: ${cfg.border};">
+                            <div class="scale-75 flex items-center justify-center">${getCategorySvg(cat, currentTheme)}</div>
+                        </div>
+                        <span class="w-16 font-bold shrink-0 text-[11px]">${cat}</span>
+                        <div class="flex-1 h-3 rounded-full overflow-hidden border-[1.3px]" style="background: var(--paper-bg); border-color: var(--border-sketch);">
+                            <div class="h-full rounded-full transition-all duration-300" style="width: ${barPct}%; background: ${cfg.bg}; border-right: ${barPct > 0 ? '1.5px solid ' + cfg.border : 'none'};"></div>
+                        </div>
+                        <span class="w-5 text-right font-bold text-[11px]">${cnt}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        let stampPage = 0, stampOpen = null;
+        function paginateStamps() {
+            const box = document.getElementById('summary-regions');
+            const rows = Array.from(box.querySelectorAll('.space-y-2 > div'));
+            if (!rows.length) return;
+            const pages = Math.ceil(rows.length / 6);
+            stampPage = Math.min(stampPage, pages - 1);
+            const name = r => r.querySelector('.text-xs.font-bold').textContent;
+            box.innerHTML = `<div class="grid grid-cols-3 gap-2">${rows.slice(stampPage * 6, stampPage * 6 + 6).map((r, i) =>
+                `<button class="sketch-card p-2 flex flex-col items-center text-[11px] font-bold" data-i="${stampPage * 6 + i}">${getStampSvg(58)}<span>${name(r)}</span></button>`).join('')}</div>
+                ${pages > 1 ? `<div class="flex justify-between items-center text-[11px]"><button class="btn-sketch px-3 py-1 rounded-lg" data-p="-1">上一頁</button><span>${stampPage + 1} / ${pages}</span><button class="btn-sketch px-3 py-1 rounded-lg" data-p="1">下一頁</button></div>` : ''}`;
+            const detail = document.createElement('div');
+            box.appendChild(detail);
+            if (stampOpen !== null && rows[stampOpen]) detail.appendChild(rows[stampOpen]);
+            box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { stampOpen = +b.dataset.i; renderSummary(); });
+            box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { stampPage = Math.max(0, Math.min(pages - 1, stampPage + +b.dataset.p)); stampOpen = null; renderSummary(); });
+        }
+
+        function jumpToRegion(country, region) {
+            currentCountry = country;
+            currentRegion = region;
+            syncFilterDropdowns();
+            switchTab('map');
+            renderAll();
+            if (REGION_CENTERS[region] && map) {
+                const r = REGION_CENTERS[region];
+                setTimeout(() => map.flyTo([r.lat, r.lng], r.zoom, { duration: 0.6 }), 120);
+            }
+        }
+
+        function openSheet(place) {
+            selectedPlace = place;
+            const isWish = (place.recordType || 'visited') === 'wishlist';
+            const m = THEME_META[currentTheme] || THEME_META.journal;
+            const cfg = isWish
+                ? { bg: m.wishBg, border: m.wishBorder }
+                : getCategoryColors(place.category, currentTheme);
+            const smart = getSmartMapLink(place);
+            const st = place.status || '營業中';
+
+            document.getElementById('sheet-tape').style.background = cfg.bg;
+            const iconBox = document.getElementById('sheet-icon-box');
+            iconBox.style.background = cfg.bg;
+            iconBox.style.borderColor = cfg.border;
+            iconBox.innerHTML = isWish ? getWishlistUnifiedSvg(currentTheme) : getCategorySvg(place.category, currentTheme);
+
+            const catBadge = document.getElementById('sheet-cat-badge');
+            if (isWish) {
+                catBadge.textContent = place.category || '其他';
+                catBadge.style.background = m.wishBg;
+                catBadge.style.borderColor = m.wishBorder;
+            } else {
+                catBadge.textContent = place.category;
+                catBadge.style.background = cfg.bg;
+                catBadge.style.borderColor = cfg.border;
+            }
+
+            document.getElementById('sheet-region-badge').textContent = `${place.country}・${place.region}`;
+            const stBadge = document.getElementById('sheet-status-badge');
+            stBadge.textContent = st;
+            stBadge.className = `status-badge ${getStatusClass(st)}`;
+
+            document.getElementById('sheet-name').textContent = place.name;
+
+            const sEl = document.getElementById('sheet-stars');
+            sEl.textContent = renderStarsText(place.stars);
+            sEl.style.color = '#C99A4E';
+
+            const visitWrap = document.getElementById('sheet-visit-wrap');
+            if (isWish) {
+                visitWrap.classList.add('hidden');
+            } else {
+                visitWrap.classList.remove('hidden');
+                document.getElementById('sheet-visit-count').textContent = `已訪 ${Number(place.visitCount) || 1} 次`;
+            }
+
+            document.getElementById('sheet-date').textContent = place.date || '';
+            const metaEl = document.getElementById('sheet-meta');
+            if (place.hours || place.price) {
+                metaEl.innerHTML =
+                    (place.hours ? `<span class="inline-flex items-center gap-1">${getClockIconSvg()}<span>${place.hours}</span></span>` : '') +
+                    (place.price ? `<span class="inline-flex items-center gap-1">${getPriceIconSvg()}<span>${place.price}</span></span>` : '');
+                metaEl.classList.remove('hidden');
+            } else {
+                metaEl.innerHTML = '';
+                metaEl.classList.add('hidden');
+            }
+
+            document.getElementById('sheet-tags').innerHTML = (place.tags || []).map(t =>
+                `<span class="text-[10px] px-2 py-0.5 rounded-full border" style="background: var(--pale-pink); border-color: var(--pale-pink-deep);">${t}</span>`
+            ).join('');
+
+            const noteEl = document.getElementById('sheet-note');
+            if (place.note) {
+                noteEl.textContent = place.note;
+                noteEl.classList.remove('hidden');
+            } else {
+                noteEl.classList.add('hidden');
+            }
+
+            const linkEl = document.getElementById('sheet-map-link');
+            linkEl.href = smart.url;
+            linkEl.style.background = smart.bg;
+            linkEl.style.borderColor = smart.border;
+            document.getElementById('sheet-map-link-text').textContent = smart.label;
+
+            document.getElementById('detail-sheet').classList.remove('closed');
+            if (markersLayer) renderMapMarkers(getFilteredPlaces(false, 'map'));
+        }
+
+        function closeSheet() {
+            selectedPlace = null;
+            document.getElementById('detail-sheet').classList.add('closed');
+            if (markersLayer) renderMapMarkers(getFilteredPlaces(false, 'map'));
+        }
+
+        function jumpToPlace(id) {
+            const p = places.find(x => x.id === id);
+            if (!p) return;
+            switchTab('map');
+            const idx = places.indexOf(p);
+            const [lat, lng] = getDisplayCoords(p, idx);
+            setTimeout(() => {
+                if (map) map.flyTo([lat, lng], 15, { duration: 0.6 });
+                openSheet(p);
+            }, 150);
+        }
+
+        function renderFormReviewTags() {
+            document.getElementById('form-review-tags').innerHTML = QUICK_REVIEW_TAGS.map(tag => {
+                const isSel = selectedFormTags.includes(tag);
+                return `<button type="button" onclick="toggleFormTag('${tag}')" class="review-tag-pill ${isSel ? 'selected' : ''} px-2.5 py-1 text-[11px]">${isSel ? '✓ ' : ''}${tag}</button>`;
+            }).join('');
+        }
+
+        function toggleFormTag(tag) {
+            selectedFormTags = selectedFormTags.includes(tag)
+                ? selectedFormTags.filter(t => t !== tag)
+                : [...selectedFormTags, tag];
+            renderFormReviewTags();
+        }
+
+        function openAddModal() {
+            formLockedVisitedOnly = false;
+            document.getElementById('form-record-type-switch').classList.remove('hidden');
+            document.getElementById('modal-title').textContent = '新的美食貼紙';
+            document.getElementById('place-form').reset();
+            document.getElementById('field-id').value = '';
+            document.getElementById('field-visit-count').value = '1';
+            setFormRecordType('visited');
+            const prefCountry = currentCountry !== '全部國家' ? currentCountry : '台灣';
+            syncFormCountriesAndRegions(prefCountry, currentRegion || '');
+            document.getElementById('field-category').value = '燒肉';
+            syncLockedIcon();
+            document.getElementById('field-status').value = '營業中';
+            document.getElementById('field-hours').value = '';
+            document.getElementById('field-price').value = '';
+            document.getElementById('field-map-url').value = '';
+            document.getElementById('field-date').value = TODAY_STR;
+            document.getElementById('place-search-results').classList.add('hidden');
+            updateAutoFilledPreview('營業中', '', '', '');
+            selectedFormTags = [];
+            renderFormReviewTags();
+            document.getElementById('form-modal').classList.remove('hidden');
+        }
+
+        function openEditById(id) {
+            const p = places.find(x => x.id === id);
+            if (!p) return;
+            selectedPlace = p;
+            editSelected();
+        }
+
+        function editSelected() {
+            if (!selectedPlace) return;
+            const p = selectedPlace;
+            formLockedVisitedOnly = false;
+            document.getElementById('form-record-type-switch').classList.remove('hidden');
+            document.getElementById('modal-title').textContent = '編輯美食貼紙';
+            document.getElementById('field-id').value = p.id;
+            document.getElementById('field-visit-count').value = String(p.visitCount || 1);
+            setFormRecordType(p.recordType || 'visited');
+            document.getElementById('field-name').value = p.name;
+            syncFormCountriesAndRegions(p.country, p.region);
+            document.getElementById('field-category').value = p.category || '其他';
+            syncLockedIcon();
+            document.getElementById('field-status').value = p.status || '營業中';
+            document.getElementById('field-hours').value = p.hours || '';
+            document.getElementById('field-price').value = p.price || '';
+            document.getElementById('field-stars').value = String(p.stars || 4);
+            document.getElementById('field-date').value = p.date || TODAY_STR;
+            document.getElementById('field-map-url').value = p.mapUrl || '';
+            document.getElementById('field-note').value = p.note || '';
+            document.getElementById('place-search-results').classList.add('hidden');
+            updateAutoFilledPreview(p.status || '營業中', p.hours || '', p.price || '', p.country === '韓國' ? 'Naver Map' : 'Google Maps');
+            selectedFormTags = [...(p.tags || [])];
+            renderFormReviewTags();
+            document.getElementById('form-modal').classList.remove('hidden');
+        }
+
+        function closeFormModal() {
+            formLockedVisitedOnly = false;
+            document.getElementById('form-modal').classList.add('hidden');
+        }
+
+        function savePlace(e) {
+            e.preventDefault();
+            const country = document.getElementById('field-country').value;
+            const region = document.getElementById('field-region').value;
+            const recordType = document.getElementById('field-record-type').value || 'visited';
+
+            if (recordType === 'visited' && (!region || !isRegionUnlocked(country, region))) {
+                showToast('已去過僅限已探索地區！');
+                return;
+            }
+
+            const idVal = document.getElementById('field-id').value;
+            const item = {
+                id: idVal ? Number(idVal) : Date.now(),
+                name: document.getElementById('field-name').value.trim(),
+                country,
+                region,
+                category: document.getElementById('field-category').value,
+                recordType,
+                visitCount: recordType === 'wishlist' ? 0 : (Number(document.getElementById('field-visit-count').value) || 1),
+                status: document.getElementById('field-status').value,
+                hours: document.getElementById('field-hours').value.trim(),
+                price: document.getElementById('field-price').value.trim(),
+                stars: Number(document.getElementById('field-stars').value),
+                date: document.getElementById('field-date').value,
+                mapUrl: document.getElementById('field-map-url').value.trim(),
+                tags: [...selectedFormTags],
+                note: document.getElementById('field-note').value.trim()
+            };
+
+            if (idVal) {
+                const idx = places.findIndex(x => x.id === item.id);
+                if (idx !== -1) places[idx] = item;
+                showToast('已更新美食貼紙');
+            } else {
+                places.unshift(item);
+                showToast(recordType === 'wishlist' ? '已加入想吃！' : '已貼上新的美食貼紙！');
+            }
+
+            persistState();
+            closeFormModal();
+            renderAll();
+        }
+
+        function deleteSelected() {
+            if (selectedPlace) deleteById(selectedPlace.id);
+        }
+
+        function deleteById(id) {
+            places = places.filter(p => p.id !== id);
+            persistState();
+            if (selectedPlace && selectedPlace.id === id) closeSheet();
+            renderAll();
+            showToast('已撕下該張貼紙');
+        }
+
+        function exportData() {
+            const payload = {
+                places,
+                unlockedRegions: Array.from(unlockedRegions),
+                peeledPoints,
+                pendingFootprints
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `mogu-backup-${TODAY_STR}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已匯出 MOGU JSON 備份');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed)) {
+                        places = parsed;
+                    } else if (parsed && Array.isArray(parsed.places)) {
+                        places = parsed.places;
+                        if (Array.isArray(parsed.unlockedRegions)) unlockedRegions = new Set(parsed.unlockedRegions);
+                        if (Array.isArray(parsed.peeledPoints)) peeledPoints = parsed.peeledPoints;
+                        if (Array.isArray(parsed.pendingFootprints)) pendingFootprints = parsed.pendingFootprints;
+                    }
+                    persistState();
+                    updatePeelButtonState();
+                    syncFilterDropdowns();
+                    if (map) {
+                        renderHexFogOverlay();
+                        updateExploreGauge(true, 0);
+                    }
+                    renderAll();
+                    showToast('已匯入 MOGU 備份！');
+                } catch {
+                    showToast('匯入失敗，請確認 JSON 格式');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function switchTab(tab) {
+            ['map', 'list', 'summary'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+                const nav = document.getElementById(`nav-${t}`);
+                nav.classList.toggle('active', t === tab);
+            });
+            document.getElementById('map-filter-bar').classList.toggle('hidden', tab !== 'map');
+            if (tab === 'map' && map) {
+                setTimeout(() => {
+                    map.invalidateSize();
+                    if (!hexAnimating) renderHexFogOverlay();
+                }, 120);
+            }
+            if (tab === 'summary') renderSummary();
+        }
+
+        window.onload = initMap;
+    </script>
+
+    <!-- 景點標記（已移除原本的探索率文字框，改由左側垂直拉霸呈現） -->
+    <script>
+        window.addEventListener('load', () => setTimeout(() => {
+            (() => {
+                const spots = [];
+                const hidden = new Set(JSON.parse(localStorage.getItem('mogu_hiddenSpots') || '[]'));
+                spots.filter(p => !hidden.has(p.n)).forEach(p => {
+                    const [lat, lng] = p.ll, korea = lat > 33 && lat < 39 && lng > 124 && lng < 132;
+                    const url = korea ? 'https://map.naver.com/p/search/' + encodeURIComponent(p.n) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.n);
+                    const icon = L.divIcon({ className: '', iconSize: [28, 28], html: '<div style="width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:15px">⚑</div>' });
+                    const marker = L.marker(p.ll, { icon }); p.marker = marker;
+                    const box = document.createElement('div');
+                    box.innerHTML = `<b>${p.n}</b><br>${p.t}・示範到訪<br><a href="${url}" target="_blank" rel="noopener">開啟 ${korea ? 'Naver' : 'Google'} Map</a><br><button style="margin-top:6px;text-decoration:underline">不是景點，移除</button>`;
+                    box.querySelector('button').onclick = () => { marker.remove(); p.marker = null; hidden.add(p.n); localStorage.setItem('mogu_hiddenSpots', JSON.stringify([...hidden])); };
+                    marker.bindPopup(box);
+                });
+
+                const updateSpots = () => {
+                    if (!map || typeof map.on !== 'function') return;
+                    spots.forEach(p => {
+                        if (!p.marker) return;
+                        if (peeledPoints.some(q => L.latLng(q).distanceTo(p.ll) < 2500)) p.marker.addTo(map);
+                        else p.marker.remove();
+                    });
+                };
+                if (map && typeof map.on === 'function') {
+                    map.on('zoomend moveend', updateSpots);
+                    setInterval(updateSpots, 1500);
+                    updateSpots();
+                }
+            })();
+        }, 300));
+    </script>
+<script>
+window.addEventListener('load', () => setTimeout(() => {
+    const read = () => JSON.parse(localStorage.getItem('mogu_cloud') || '{}');
+    const write = c => localStorage.setItem('mogu_cloud', JSON.stringify(c));
+    const regionOf = p => {
+        const [d, name] = Object.entries(REGION_CENTERS).map(([n, c]) => [L.latLng(p).distanceTo([c.lat, c.lng]), n]).sort((a, b) => a[0] - b[0])[0];
+        const country = Object.keys(COUNTRY_REGIONS).find(k => COUNTRY_REGIONS[k].includes(name));
+        return d < 8000 ? country + '・' + name : '';
+    };
+    async function cloudSync() {
+        const c = read();
+        if (!c.url || !c.key) return;
+        if (hexAnimating) return showToast('撕開完成後再同步');
+        try {
+            const res = await fetch(`${c.url}?key=${encodeURIComponent(c.key)}&since=${c.p || 1}&wsince=${c.w || 1}`);
+            const data = await res.json();
+            if (data.error) throw new Error(data.error);
+            const days = {};
+            data.points.forEach(([t, lat, lon]) => {
+                const day = new Date(t * 1000).toLocaleDateString('en-CA');
+                const list = days[day] || (days[day] = []);
+                if (!list.length || L.latLng(list[list.length - 1]).distanceTo([lat, lon]) > 30) list.push([lat, lon]);
+            });
+            Object.entries(days).forEach(([day, points]) => pendingFootprints.push({ dayLabel: day, regionKey: regionOf(points[0]), points }));
+            data.wishes.forEach(([text], i) => {
+                const url = (String(text).match(/https?:\/\/\S+/) || [''])[0];
+                const name = String(text).replace(url, '').trim().split('\n')[0].replace(/[<>&"']/g, '') || '待整理店家';
+                places.unshift({ id: Date.now() + i, name, recordType: 'wishlist', category: '其他', country: '台灣', region: '', mapUrl: url.replace(/["'<>]/g, ''), tags: [], note: '' });
+            });
+            write({ ...c, p: data.p, w: data.w });
+            persistState(); updatePeelButtonState(); renderAll();
+            showToast(`同步完成：${Object.keys(days).length} 天足跡、${data.wishes.length} 間想吃`);
+        } catch (e) { showToast('雲端同步失敗，請檢查網址和密鑰'); }
+    }
+    const original = window.runMapInfoSync;
+    window.runMapInfoSync = async manual => { if (manual) await cloudSync(); original(manual); };
+
+    const card = document.createElement('div');
+    card.className = 'sketch-card p-3.5 space-y-2 text-[12px]';
+    card.innerHTML = `<b>雲端連線與備份</b>
+        <input id="c-url" placeholder="Apps Script 網址" class="w-full border rounded-lg px-2 py-1.5">
+        <input id="c-key" type="password" placeholder="密鑰" class="w-full border rounded-lg px-2 py-1.5">
+        <div class="flex flex-wrap gap-2">${[['c-save', '儲存'], ['c-clear', '清除示範資料'], ['c-out', '下載完整備份'], ['c-in', '還原備份']].map(([i, t]) => `<button id="${i}" class="btn-sketch px-3 py-1.5 rounded-lg font-bold">${t}</button>`).join('')}</div>
+        <input id="c-file" type="file" accept=".json" class="hidden">`;
+    document.getElementById('view-summary').appendChild(card);
+    const $ = id => document.getElementById(id);
+    $('c-url').value = read().url || ''; $('c-key').value = read().key || '';
+    $('c-save').onclick = () => { write({ ...read(), url: $('c-url').value.trim(), key: $('c-key').value.trim() }); showToast('已儲存，按「同步」抓資料'); };
+    const data = () => Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith('mogu_') && k !== 'mogu_cloud').map(k => [k, localStorage.getItem(k)]));
+    const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data())], { type: 'application/json' })); a.download = `mogu-backup-${TODAY_STR}.json`; a.click(); };
+    $('c-out').onclick = () => { persistState(); download(); };
+    $('c-in').onclick = () => $('c-file').click();
+    $('c-file').onchange = async e => {
+        try {
+            const d = JSON.parse(await e.target.files[0].text());
+            if (!confirm('會覆蓋目前的紀錄，確定還原？')) return;
+            Object.entries(d).forEach(([k, v]) => { if (k.startsWith('mogu_') && k !== 'mogu_cloud') localStorage.setItem(k, v); });
+            location.reload();
+        } catch { showToast('備份檔格式不正確'); }
+    };
+    $('c-clear').onclick = () => {
+        if (!confirm('會清掉目前所有店家和足跡，建議先下載備份。確定？')) return;
+        places = []; peeledPoints = []; pendingFootprints = []; unlockedRegions = new Set(); unlockedHexKeys.clear();
+        persistState(); write({ ...read(), p: 1, w: 1 }); location.reload();
+    };
+}, 400));
+</script>
+<script>document.getElementById('summary-shortcut-mini-icon')?.parentElement.closest('.sketch-card, .sketch-card-dashed, .polaroid-card')?.remove();</script>
+</body>
+</html>
