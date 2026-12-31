@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="MOGU">
     <title>MOGU — 足跡與美食地圖</title>
@@ -693,6 +693,13 @@
 #hex-overlay-svg .hex-tile.fresh.peeling { stroke-dasharray: none; }
 </style>
 <style>#settings-pane-shortcut, :has(> #settings-tab-shortcut) { display: none !important; }</style>
+<style>
+@media (display-mode: standalone) { header { padding-top: max(30px, calc(env(safe-area-inset-top, 0px) + 16px)) !important; background: var(--paper-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+</style>
+<style>
+@media (display-mode: standalone) and (max-width: 479px) { .app-shell { height: 100vh; height: 100dvh; max-height: none; } .floating-nav { margin-bottom: env(safe-area-inset-bottom, 0px); } }
+#hex-fog-canvas { position: absolute; inset: 0; z-index: 400; pointer-events: none; }
+</style>
 </head>
 <body>
 
@@ -2539,16 +2546,33 @@
                         Object.assign(poly.dataset, { key, pending: fresh ? '1' : '0', cx, cy });
                     }
                 }
-            } else {
-                // 拉遠時格子太多，改用一整層迷霧，在走過的位置挖洞
-                const defs = make('defs', {}, svg);
-                const mask = make('mask', { id: 'fog-mask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: size.x, height: size.y }, defs);
-                make('rect', { width: size.x, height: size.y, fill: '#fff' }, mask);
+            }
+            // 拉遠時格子太多，改用 Canvas 畫整層迷霧（依螢幕解析度，線條才清楚）
+            let cv = document.getElementById('hex-fog-canvas');
+            if (!cv) { cv = document.createElement('canvas'); cv.id = 'hex-fog-canvas'; svg.after(cv); }
+            const dpr = window.devicePixelRatio || 1;
+            cv.width = size.x * dpr; cv.height = size.y * dpr;
+            cv.style.width = size.x + 'px'; cv.style.height = size.y + 'px';
+            cv.style.visibility = '';
+            if (z < 14) {
+                const g = cv.getContext('2d');
+                g.scale(dpr, dpr);
+                const hex = (x, y, r) => { g.beginPath(); hexPoints(x, y, r).split(' ').forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p.split(',').map(Number))); g.closePath(); };
+                g.fillStyle = getComputedStyle(svg).getPropertyValue('--hex-a').trim() || 'rgba(205,214,228,0.72)';
+                g.fillRect(0, 0, size.x, size.y);
+                const r = 17, w = Math.sqrt(3) * r, h = 1.5 * r;
+                g.strokeStyle = '#fff'; g.lineWidth = 2;
+                for (let row = Math.floor(origin.y / h) - 1; row * h < origin.y + size.y + r; row++) {
+                    for (let col = Math.floor(origin.x / w) - 1; col * w < origin.x + size.x + w; col++) {
+                        hex(col * w + off(row) - origin.x, row * h - origin.y, r); g.stroke();
+                    }
+                }
+                g.globalCompositeOperation = 'destination-out';
+                g.fillStyle = '#000';
                 open.forEach(key => {
                     const [row, col] = key.split('_').map(Number), [cx, cy] = center(row, col);
-                    if (cx > -20 && cy > -20 && cx < size.x + 20 && cy < size.y + 20) make('polygon', { points: hexPoints(cx, cy, Math.max(3, R * k)), fill: '#000' }, mask);
+                    if (cx > -20 && cy > -20 && cx < size.x + 20 && cy < size.y + 20) { hex(cx, cy, Math.max(3, R * k)); g.fill(); }
                 });
-                make('rect', { width: size.x, height: size.y, mask: 'url(#fog-mask)', style: 'fill: var(--hex-a)' }, svg);
             }
             updatePeelHint();
         }
@@ -2576,7 +2600,7 @@
                 requestAnimationFrame(() => { queued = false; renderHexFogOverlay(); });
             });
             const svg = () => document.getElementById('hex-overlay-svg');
-            map.on('zoomstart', () => { if (!hexAnimating) svg().style.visibility = 'hidden'; });
+            map.on('zoomstart', () => { if (hexAnimating) return; svg().style.visibility = 'hidden'; const cv = document.getElementById('hex-fog-canvas'); if (cv) cv.style.visibility = 'hidden'; });
             map.on('zoomend', () => { svg().style.visibility = ''; });
         }, 100));
 
